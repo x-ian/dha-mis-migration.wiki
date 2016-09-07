@@ -14,11 +14,11 @@ Welcome to the dha-mis-migration wiki!
 * Activate TCP/IP protocol via Config Manager
 * Add new user, e.g. root/root and add it to the database security
 * Verify that under Server properties SQL Server and Win Auth mode are both activated
-sqlcmd
-    use HIVData
-go
-exec sp_addrolemember 'db_owner', 'root'
-go
+  * sqlcmd
+  * use HIVData
+  * go
+  * exec sp_addrolemember 'db_owner', 'root'
+  * go
 
 # Stuff
 
