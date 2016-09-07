@@ -20,6 +20,20 @@ Welcome to the dha-mis-migration wiki!
   * exec sp_addrolemember 'db_owner', 'root'
   * go
 
+# MySQL Workbench Migration
+
+1. Access 2007
+1. Import external data
+1. Grant access to MSysRelationship
+1. Show hidden and system objects in navigation pane
+1. Save as 2007 (accdb)
+1. ODBC User DSN, no system database
+1. MySQL Workbench migration
+
+Outcome:
+* No views
+* Table migration without warnings, errors (!!!!)
+
 # Stuff
 
 * shift-double click to open DB in design mode
