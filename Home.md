@@ -40,6 +40,7 @@ Outcome:
 
 # Resources
 
+* https://msdn.microsoft.com/en-us/library/bb188204(SQL.90).aspx
 * https://dev.mysql.com/doc/workbench/en/wb-migration-database-access.html
 * http://www.fmsinc.com/microsoftaccess/sqlserverupsizing/how/index.htm
 * https://developer.microsoft.com/en-us/microsoft-edge/tools/vms/
