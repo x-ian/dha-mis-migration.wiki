@@ -1,10 +1,5 @@
 Welcome to the dha-mis-migration wiki!
 
-# Remove Access Security
-
-1. Create empty DB
-1. Import external data (tables & queries) from another DB
-
 # SQL Server installation
 
 * Install SqlExpress & SQL Server Management Studio
@@ -34,9 +29,42 @@ Outcome:
 * No views
 * Table migration without warnings, errors (!!!!)
 
-# Stuff
+# SQL Server
+
+## Generate SSMATimestamp rowversion columns
+
+```sql
+SELECT
+'ALTER TABLE [' + OBJECT_NAME(t.object_id) + ']
+ADD my_timestamp TIMESTAMP'
+FROM sys.tables t
+WHERE NOT EXISTS
+(
+SELECT 1
+FROM sys.columns
+WHERE system_type_id =
+(
+SELECT system_type_id
+FROM sys.types
+WHERE name = 'timestamp'
+)
+AND object_id = t.object_id
+)
+AND t.type = 'U'
+ORDER BY 1
+```
+
+from: http://wvmitchell.blogspot.de/2011/06/sql-timestamp-and-access.html
+
+# Access
 
 * shift-double click to open DB in design mode
+
+## Remove Access Security
+
+1. Create empty DB
+1. Import external data (tables & queries) from another DB
+
 
 # Resources
 
