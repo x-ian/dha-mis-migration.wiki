@@ -48,12 +48,11 @@ Expected difference are mainly due to different representations ofthe value 0 wi
 ## Table Def overview/comparison
 
 Access:
+
 1. Import file dha-mis-migration/access/CsvExportTableDefinition.bas
 1. Run Macro ExportallTableDefs (CSV file is created in Desktop)
 
 SQL Server:
+
 1. Check file dha-mis-migration/nodesjs/tedious-tabledef-dump.js for correct credendials and DB connect configs
 1. Run Batch file dha-mis-migration/nodesjs/tedious-tabledef-dump.bat (CSV file is created in Desktop)
-
-## Data comparison
-
