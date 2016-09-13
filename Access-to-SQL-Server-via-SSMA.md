@@ -21,11 +21,12 @@ DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL
 
 ### SQL Server
 
-1. Add timestamp column to every table
+1. Add timestamp column to every table (via SQL Server Management Studio)
+1. Paste code into new query of SSMS windows and execute
 ```sql
 SELECT
 'ALTER TABLE [' + OBJECT_NAME(t.object_id) + ']
-ADD my_timestamp TIMESTAMP'
+ADD my_timestamp TIMESTAMP;'
 FROM sys.tables t
 WHERE NOT EXISTS
 (
@@ -41,6 +42,6 @@ AND object_id = t.object_id
 )
 AND t.type = 'U'
 ORDER BY 1
+-- from: http://wvmitchell.blogspot.de/2011/06/sql-timestamp-and-access.html
 ```
-
-from: http://wvmitchell.blogspot.de/2011/06/sql-timestamp-and-access.html
+1. Select whole result and copy/paste and execute into another new query windows of SSMS

@@ -2,12 +2,6 @@
 
 [[CSV-Dump-Comparison]]
 
-
-### Remove Access Security
-
-1. Create empty DB
-1. Import external data (tables & queries) from another DB
-
 ### SQL Server installation
 
 * Install SqlExpress & SQL Server Management Studio
@@ -15,13 +9,17 @@
 * Install SSMA
 * Run Windows Update
 * Activate TCP/IP protocol via Config Manager
-* Add new user, e.g. root/root and add it to the database security
 * Verify that under Server properties SQL Server and Win Auth mode are both activated
-  * sqlcmd
-  * use HIVData
-  * go
-  * exec sp_addrolemember 'db_owner', 'root'
-  * go
+
+For CSV Table&Data Dumps:
+1. Install NodeJS
+1. Install additional modules from command prompt
+```
+npm install --save tedious
+npm install --save moment
+npm install --save fs
+npm install --save async
+```
 
 ### MySQL Workbench Migration
 

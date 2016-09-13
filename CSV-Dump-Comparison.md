@@ -1,26 +1,59 @@
-# Dump from Access
+### CSV data dump from Access
 
-## Post prep
-
+1. Open VB Editor of DB
+1. Import file dha-mis-migration/access/CsvExport.bas
+1. Run VB Macro ExportAll (CSV files are created in My Documents)
+1. Post process obs file
 ```bash
-sed -i.bak 's/-0.00/0.00/g'  obs.csv   
-sed -i.bak 's/5.0e-03/0.00/g'  obs.csv   
-sed -i.bak 's/9.9e-03/0.00/g'  obs.csv   
-sed -i.bak 's/3.0e-03/0.00/g'  obs.csv   
-sed -i.bak 's/2.0e-03/0.00/g'  obs.csv 
-sed -i.bak 's/7.0e-03/0.00/g'  obs.csv   
-sed -i.bak 's/9.69e-03/0.00/g'  obs.csv 
-sed -i.bak 's/9.69e-06/0.00/g'  obs.csv 
-sed -i.bak 's/8.0e-03/0.00/g'  obs.csv 
-sed -i.bak 's/3.52e-03/0.00/g'  obs.csv 
-sed -i.bak 's/2.17e-03/0.00/g'  obs.csv 
-sed -i.bak 's/9.8e-03/0.00/g'  obs.csv 
-sed -i.bak 's/9.0e-03/0.00/g'  obs.csv 
-sed -i.bak 's/9.8e-03/0.00/g'  obs.csv 
-sed -i.bak 's/1.0e-03/0.00/g'  obs.csv 
-sed -i.bak 's/9.0e-03/0.00/g'  obs.csv 
-sed -i.bak 's/5.0e-04/0.00/g'  obs.csv 
-sed -i.bak 's/387304.0/387304.00/g'  obs.csv 
-sed -i.bak 's/133323.0/133323.00/g'  obs.csv 
-sed -i.bak 's/133000.0/133000.00/g'  obs.csv 
+sed -i.bak 's/-0.00/0.00/g'  obs-access.csv   
+sed -i.bak 's/5.0e-03/0.00/g'  obs-access.csv   
+sed -i.bak 's/9.9e-03/0.00/g'  obs-access.csv   
+sed -i.bak 's/3.0e-03/0.00/g'  obs-access.csv   
+sed -i.bak 's/2.0e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/7.0e-03/0.00/g'  obs-access.csv   
+sed -i.bak 's/9.69e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/9.69e-06/0.00/g'  obs-access.csv 
+sed -i.bak 's/8.0e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/3.52e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/2.17e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/9.8e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/9.0e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/9.8e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/1.0e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/9.0e-03/0.00/g'  obs-access.csv 
+sed -i.bak 's/5.0e-04/0.00/g'  obs-access.csv 
+sed -i.bak 's/387304.0/387304.00/g'  obs-access.csv 
+sed -i.bak 's/133323.0/133323.00/g'  obs-access.csv 
+sed -i.bak 's/133000.0/133000.00/g'  obs-access.csv 
 ```
+
+### CSV data dump from SQL Server
+
+1. Create local login user root/root (in SSMS under tree element database/security) and run these commands in sqlcmd prompt:
+```
+use HIVData
+go
+exec sp_addrolemember 'db_owner', 'root'
+go
+```
+1. Check file dha-mis-migration/nodesjs/tedious-csv-dump.js for correct credendials and DB connect configs
+1. Run Batch file dha-mis-migration/nodesjs/tedious-csv-dump.bat (CSV files are created in Desktop/csv-export-sql)
+
+### Compare all CSV files of both directories
+
+E.g. under Windows with [[WinMerge|http://winmerge.org/]] or under *nix with diff. Note that obs-access.csv results in an out-of-memory error of WinMerge.
+
+Expected difference are mainly due to different representations ofthe value 0 within float datatype.
+
+## Table Def overview/comparison
+
+Access:
+1. Import file dha-mis-migration/access/CsvExportTableDefinition.bas
+1. Run Macro ExportallTableDefs (CSV file is created in Desktop)
+
+SQL Server:
+1. Check file dha-mis-migration/nodesjs/tedious-tabledef-dump.js for correct credendials and DB connect configs
+1. Run Batch file dha-mis-migration/nodesjs/tedious-tabledef-dump.bat (CSV file is created in Desktop)
+
+## Data comparison
+
