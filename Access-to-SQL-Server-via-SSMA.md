@@ -10,7 +10,8 @@ DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS 
 DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
 ```
 
-SSMA
+### SSMA
+
 1. Start migration wizard
 1. Select all tables from Access DB except MSys... and deselect queries
 1. Let SSMA create a new SQL Server DB
