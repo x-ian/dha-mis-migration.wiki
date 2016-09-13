@@ -1,11 +1,13 @@
-Welcome to the dha-mis-migration wiki!
+[[Access-to-SQL-Server-via-SSMA]]
 
-# Remove Access Security
+[[CSV-Dump-Comparison]]
+
+### Remove Access Security
 
 1. Create empty DB
 1. Import external data (tables & queries) from another DB
 
-# SQL Server installation
+### SQL Server installation
 
 * Install SqlExpress & SQL Server Management Studio
 * Install Service Pack 2 for SQL Server
@@ -20,7 +22,7 @@ Welcome to the dha-mis-migration wiki!
   * exec sp_addrolemember 'db_owner', 'root'
   * go
 
-# MySQL Workbench Migration
+### MySQL Workbench Migration
 
 1. Access 2007
 1. Import external data
@@ -34,11 +36,11 @@ Outcome:
 * No views
 * Table migration without warnings, errors (!!!!)
 
-# Stuff
+### Stuff
 
 * shift-double click to open DB in design mode
 
-# Resources
+### Resources
 
 * https://msdn.microsoft.com/en-us/library/bb188204(SQL.90).aspx
 * https://dev.mysql.com/doc/workbench/en/wb-migration-database-access.html
