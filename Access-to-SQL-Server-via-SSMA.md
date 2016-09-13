@@ -3,8 +3,6 @@
 * Access, SQL Server, SSMA
 * Compacted and permission-less Access 2003 DB
 
-[[Access-to-SQL-Server-via-SSMA]]
-
 ### Access
 
 1. 'Cleanup' Access by executing these statements in the Immediate window of VBA
