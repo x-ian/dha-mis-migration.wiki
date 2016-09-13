@@ -1,8 +1,10 @@
-Prerequisites:
+### Prerequisites
+
 * Access, SQL Server, SSMA
 * Compacted and permission-less Access 2003 DB
 
-Access
+### Access
+
 1. 'Cleanup' Access by executing these statements in the Immediate window of VBA
 ```
 DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
