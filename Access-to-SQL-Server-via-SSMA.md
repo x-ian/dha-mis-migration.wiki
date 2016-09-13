@@ -3,7 +3,7 @@
 * Access, SQL Server, SSMA
 * Compacted and permission-less Access 2003 DB
 
-[[test|Access-to-SQL-Server-via-SSMA]]
+[[Access-to-SQL-Server-via-SSMA]]
 
 ### Access
 
