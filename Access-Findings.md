@@ -18,9 +18,9 @@
 * Validation
 * Queries required to be migrated?
 * YesNo Datatype
-** to nullable bit
-** The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
-** In VBA code 0: true, -1: false
+    * to nullable bit
+    * The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
+    * In VBA code 0: true, -1: false
 
 ### To be validated
 
@@ -55,12 +55,12 @@
 ### Constraint violations (due to newly introduced checks)
 
 * art_person
-** 5116 rows where qualification is null
-** DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
+    * 5116 rows where qualification is null
+    * DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
 * psm_dist_item
-** 10671 rows where units_adjusted (relocated) or consum_min is null
-** DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
-** DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
+    * 10671 rows where units_adjusted (relocated) or consum_min is null
+    * DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
+    * DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
 
 ### Unusual data
 
