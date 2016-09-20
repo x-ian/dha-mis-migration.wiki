@@ -20,7 +20,7 @@
 * YesNo Datatype
     * to nullable bit
     * The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
-    * In VBA code 0: true, -1: false
+    * In VBA code 0: true, -1: false; In Access export 1: true, 0: false
 
 ### To be validated
 
