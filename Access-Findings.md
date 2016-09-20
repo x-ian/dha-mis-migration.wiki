@@ -96,5 +96,6 @@
 * relevant for Access Frontends for added concurrency as for some columns it can't detect whether its local dataset is still the most recent one on the server; apparently Access autoamtically detects such a column in linked tables and includes it in its UPDATE and DELETE statements
 * useful to add a TimeStamp filed as a default to every SQL Server table
 * MS recommends to switch to datatype rowversion, but the SSMS doesn't support it. Appears as if rowversion and tiemstamp are fully synonymis
+* should not be updated manually, e.g. via INSERT statements or (partial) data imports
 * http://stackoverflow.com/a/12943961
 * https://support.office.com/en-us/article/Move-Access-data-to-a-SQL-Server-database-by-using-the-Upsizing-Wizard-5d74c0df-c8cd-4867-8d07-e6e759d72924?CorrelationId=6463e63a-3477-4526-8b62-5ae4f6c4b788&ui=en-US&rs=en-US&ad=US&ocmsassetID=HA010275537
