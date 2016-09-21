@@ -47,10 +47,10 @@ Outcome:
 * Upsizing wizard within Access only seems to know about older-ish SQL Server version. At least Access 2007 doesn't want to connect to SQL Server 2014 and according to some resource it only works with SQL Server 2005.
 * shift-double click to open DB in design mode
 * SQL Server ODBC Driver roundup
-** 3 Drivers present
-** SQL Server: Pre-installed with Windows aka outdated
-** SQL Server Native Client 11.0: Used to be the primary ODBC driver; comes with SQL Server 2014 installation; but according to [[https://msdn.microsoft.com/library/ms131415.aspx]] no longer supported
-** ODBC Driver 11 for SQL Server: Nowadays the preferred choice of the day [[https://msdn.microsoft.com/library/mt654048.aspx]]
+    * 3 Drivers present
+    * SQL Server: Pre-installed with Windows aka outdated
+    * SQL Server Native Client 11.0: Used to be the primary ODBC driver; comes with SQL Server 2014 installation; but according to [[https://msdn.microsoft.com/library/ms131415.aspx]] no longer supported
+    * ODBC Driver 11 for SQL Server: Nowadays the preferred choice of the day [[https://msdn.microsoft.com/library/mt654048.aspx]]
 * Rename Access tables
 ```
 Sub CDDB_ChopTableName()

@@ -11,6 +11,7 @@ DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS
 DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
 DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
 ```
+1. Change index definition for supply_item.CMS_code to allow duplicates. Better solution needed?
 
 ### SSMA
 
