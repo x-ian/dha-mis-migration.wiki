@@ -59,12 +59,12 @@ Lookup columns:
 * 109 Lookup columns
 * 17 Lookups make use of 5 predefined select queries
 * 18 have static mappings like 0 for N, 1 for Y, 9 for blank
-    * 5 'categories' of mappings, could be worthwhile to also refer to an externalized definition to avoid future copy&paste and increase consistency (e.g. always representing 0 with N instead of No in one case)
+    * 5 'categories' of mappings, could be worthwhile to also refer to an externalised definition to avoid future copy&paste and increase consistency (e.g. always representing 0 with N instead of No in one case)
 * 74 have direct SQL SELECT statements
-    * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalized/unified in dedicated queries/views
+    * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalised/unified in dedicated queries/views
     * ~13 overall 'categories' of mappings (assuming minor differences can be unified), worthwhile to try and unify the ones with minor differences
 	
-Notes: The Lookup definition can be summaries and partially analyzed by custom CSV dump of Access table definions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
+Notes: The Lookup definition can be summaries and partially analysed by custom CSV dump of Access table definitions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
 
 String concatenation in Access is done through &, e.g. person.lastname & " " & person.firstname. If a field contains NULL, then an empty string '' ist used. In MSSQL however a concatenation is done with + (like person.lastname + ' ' + person.firstname) and will result in a NULL value itself, if one or more columns contain NULL. Instead of using + as also done through the migration assistant, the function CONCAT can be used to avoid testing for IsNull on every nullable field. This leads to CONCAT(person.lastname, ' ', person.firstname).
 
@@ -107,7 +107,7 @@ ORDER BY Person;
 GO
 ```
 
-TODO: There is no immediate replacement for the FORMAT function used in Access; formatting is not doen for now. One solution is to manually split the phone string into its subcomponents and add/concat spaces in between.
+TODO: There is no immediate replacement for the FORMAT function used in Access; formatting is not done for now. One solution is to manually split the phone string into its subcomponents and add/concat spaces in between.
 
 #### hdepartment_name (select query) 
 
@@ -249,7 +249,7 @@ Query doesn't exist, but referred in code_hdepartment.htc_mohcertified. To be re
 ### Space in field names
 
 * Facility name, requires enclosing [] or rename to be more compliant with SQL
-* Organizational unit name, requires enclosing [] or rename to be more compliant with SQL
+* Organisational unit name, requires enclosing [] or rename to be more compliant with SQL
 
 ### Datatypes Float vs. Real vs. Decimal/numeric
 
@@ -336,7 +336,7 @@ Still migratable, but maybe readonly through Access frontend.
         * allow zero length
         * but also index without duplicates
 
-Leads to unique key violations during import for all remaing 67 rows with null value for CMS_code.
+Leads to unique key violations during import for all remaining 67 rows with null value for CMS_code.
 Workaround: Change Index definition in access from Unique to with duplicates?
 
 ### Non-migrated tables due to lookup columns
@@ -359,12 +359,12 @@ The business meaning is unclear: Should it be possible to have multiple drug rel
 
 For now the problematic records were deleted to satisfy the unique constraint. But the duplicate records have been randomly identified (e.g. without looking in other fields like dispatched units). Therefore it is not guaranteed that the correct duplicates were eliminated. 
 
-The following statement from the VBA Immideate windows was used to clean up the records: 
+The following statement from the VBA Immediate windows was used to clean up the records: 
 ```
 DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155);"
 ```
 
-In case the above calculation of ducplicates needs to be rerun, follow these steps:
+In case the above calculation of duplicates needs to be rerun, follow these steps:
 
 1. Create a query 'psm_relocate_duplicates1' with this SQL definition:
 ```sql
@@ -400,9 +400,9 @@ Unclear if this has a major impact on the application (maybe not). Might be that
 
 Due to different locking and concurrency behaviour, some tables (depending on the used columns) need an additional readonly column as a 'rowversion'. This is used by Access to detect and potentially cancel concurrent edits.
 
-* Relevant for Access Frontends for added concurrency as for some columns it can't detect whether its local dataset is still the most recent one on the server; apparently Access autoamtically detects such a column in linked tables and includes it in its UPDATE and DELETE statements.
+* Relevant for Access Frontends for added concurrency as for some columns it can't detect whether its local dataset is still the most recent one on the server; apparently Access automatically detects such a column in linked tables and includes it in its UPDATE and DELETE statements.
 * Useful to add a TimeStamp column as a default to every MSSQL table.
-* MS recommends to switch to datatype rowversion, but the SSMS doesn't support it. Appears as if rowversion and tiemstamp are fully synonymis.
+* MS recommends to switch to datatype rowversion, but the SSMS doesn't support it. Appears as if rowversion and timestamp are fully synonymic.
 * Should not/never be updated manually, e.g. via INSERT statements or (partial) data imports.
 * [[http://stackoverflow.com/a/12943961]]
 * [[https://support.office.com/en-us/article/Move-Access-data-to-a-SQL-Server-database-by-using-the-Upsizing-Wizard-5d74c0df-c8cd-4867-8d07-e6e759d72924?CorrelationId=6463e63a-3477-4526-8b62-5ae4f6c4b788&ui=en-US&rs=en-US&ad=US&ocmsassetID=HA010275537]]
