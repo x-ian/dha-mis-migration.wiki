@@ -12,6 +12,11 @@ DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS 
 DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
 ```
 1. Change index definition for supply_item.CMS_code to allow duplicates. Better solution needed?
+1. ```
+DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155);"
+```
+1. Change validation rules for start and end time in art_clinic_obs and htc_site_obs according to [[Access-Findings]]
+1. Change validation rule for email in htc_person according to simply 'Is Null'
 
 ### SSMA
 
@@ -46,3 +51,4 @@ ORDER BY 1
 -- from: http://wvmitchell.blogspot.de/2011/06/sql-timestamp-and-access.html
 ```
 1. Select whole result and copy/paste and execute into another new query windows of SSMS
+1. Adjust constraint for htc_person.email according to [[Access-Findings]].

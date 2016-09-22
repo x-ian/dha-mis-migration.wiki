@@ -29,6 +29,10 @@
     * to nullable bit
     * The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
     * In VBA code 0: true, -1: false; In Access export 1: true, 0: false
+* Unlike Access states when opening the Design view of a linked table, it can change some of its settings. E.g. Format patterns for a field like phone number can be entered and are used in the default data sheet view. However these changes will get overwritten after re-linking the table. It is unclear if such UI-related features will work the same way as in the Access-only environment (e.g. automatically being used in derived forms). If yes, then it could be worthwhile to explore this further. As these settings get overwritten during re-linking, it might be helpful have some VBA code adding them automatically. 
+    * [[http://sourcedaddy.com/ms-access/modifying-linked-tables.html]]
+	* [[https://bytes.com/topic/access/answers/207818-change-input-mask-code]]
+* Date vs Time fields: Access seems to somehow automatically decide when to use date only and when to use time only input fields (maybe based on Input mask?). In SQL Server both types are created as datetime fields. Unsure if the date or time validation rules properly work. E.g. for art_clinic_obs start time the generated SQL constraint also includes checks of the (min?) date, not only the time (of visit day?): (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL))
 
 ## Findings
 
@@ -123,7 +127,7 @@ Notes: partially analyzed by custom CSV dump of Access table definions and some 
 * Prefer Decimal whenever less precision than 38 digits is needed
 * http://stackoverflow.com/questions/1056323/difference-between-numeric-float-and-decimal-in-sql-server
 
-### Constraint violations (due to newly introduced checks)
+### Constraint violations (due to newly introduced checks?)
 
 * art_person
     * 5116 rows where qualification is null
@@ -136,12 +140,48 @@ Notes: partially analyzed by custom CSV dump of Access table definions and some 
 ### Sync errors due to syntax errors
 
 * incorrect syntax near '>': art_clinic_obs
+** Change validation rule for start time to: Between #6:30:00 AM# And #6:00:00 PM# Or Is Null
+** Change validation rule for end time to: Between #8:30:00 AM# And #11:30:00 PM# Or Is Null
+
+* incorrect syntax near '>': htc_site_obs
+** without any records; simmilar problem like above art_clinic_obs
+** Change validation rule for start time to: Between #6:30:00 AM# And #6:00:00 PM# Or Is Null
+** Change validation rule for end time to: Between #8:30:00 AM# And #11:30:00 PM# Or Is Null
+
 * incorrect syntax near the keyword like: htc_person
-* incorrect syntax near: htc_site_obs
+** Validation for field email contains the word/function Like. SSMA can't parse this expression.
+** Replace validation prior of migration from 
+```
+Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
+```
+to
+```
+Is Null
+```
+and after migration modify constraint on SQL Server to
+```
+(([email] IS NULL OR ([email] LIKE '%_@_%_.__%' AND [email] NOT LIKE '%[ ,.]%))) (not yet tested!)
+```
+
+### Empty tables
+
+No problem for migration, but maybe these empty table are no longer or not yet needed?
+* htc_obs.csv
+* htc_obs_dimensions.csv
+* htc_site_obs.csv
+* htc_site_person_obs.csv
+* htc_supervisor.csv
+* psm_ro_site.csv
+
+### Time-only date fields
+
+Access can use time-only date fields. Unsure when Access decides to use date or time; maybe through the defined input mask? Even when using time-only fields, the data is stored in an underlying datetime field. The date fraction of it is automatically set to '12/30/1899' (default minimum date value in Access?). Validation Rules for these fields do not need to specify this 'default' date fraction and the automatic migration also works, but constraints within SQL Server need to explicitly include this date. Like: (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL))
+
+Time-only fields are only actively used in table art_clinic_obs for the fields start_time and end_time and defined for table htc_site_obs which doesn't have any records.
 
 ### Unusual data
 
-* psm_dist_item: Some very low numbers with min of -53992676 for ZCH Some very high numbers with max of 54001108 for Pirimiti Health Centre
+* psm_dist_item: Some very low numbers with min of -53992676 for ZCH; Some very high numbers with max of 54001108 for Pirimiti Health Centre
 
 ### Float representation of 0
 
@@ -149,11 +189,15 @@ Notes: partially analyzed by custom CSV dump of Access table definions and some 
 * -0.00 instead of 0.00
 * -many 'close-to-0' floats like 1.0e-03
 
-### Nullable ID field (still migratable)
+### Nullable ID field
+
+Still migratable, but maybe redonly through Access frontend.
 
 * htc_prov is nullable and not required, although every row has a valid entry
 
-### Tables without PK (still migratable)
+### Tables without PK 
+
+Still migratable, but maybe redonly through Access frontend.
 
 * map_supply_item_cms_code: Field cms_code unique & not nullable, but not PK
 * map_user: Field user unique & not nullable, but no PK
@@ -178,8 +222,6 @@ Workaround: Change Index definition in access from Unique to with duplicates?
 ### Non-migrated tables due to lookup columns
 
 * code_facility_GPS: No PK, hfacility_id is lookup column
-* psm_relocate: not migrated at all, 31696 rows missing; supply_item_id is lookup column
-
 
 ### psm_relocate unique index violation
 
@@ -196,7 +238,10 @@ The business meaning is unclear: Should it be possible to have multiple drug rel
 
 For now the problematic records were deleted to satisfy the unique constraint. But the duplicate records have been randomly identified (e.g. without looking in other fields like dispatched units). Therefore it is not guaranteed that the correct duplicates were eliminated. 
 
-The following statement from the VBA Immideate windows was used to clean up the records: DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155);"
+The following statement from the VBA Immideate windows was used to clean up the records: 
+```
+DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155);"
+```
 
 Rerun the duplicate records identification:
 
