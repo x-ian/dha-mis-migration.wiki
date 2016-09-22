@@ -1,17 +1,10 @@
 ## Overview
 
-### Features to be lost
+### Features to be lost / Not-migratable
 
 * UI-related definitions with tables and columns like captions, formats and input masks
-* Lookup column need to be moved into forms
-* ability to directly edit data in GridView for individual tables with lookup column logic
-
-### Migratable
-
-* Raw data for tables
-* Indexes
-
-### Not migratable
+* Lookup columns need to be moved into forms
+* Ability to directly edit data in GridView for individual tables with lookup column logic or input masks
 
 * Lookup Tables (queries and display controls)
 * Captions for Field and Table
@@ -20,11 +13,18 @@
 * VBA code
 * Validation Text
 
+### Migratable
+
+* Raw data for tables
+* Indexes
+
 ### To be validated
 
-* Indexes
-* Default values, e.g. art_person.date works, but others like dates?
-* Validation Rule for both field and table
+* All Indexes migrated?
+* All Default values migrated? E.g. art_person.date works, but others like dates?
+* All Validation Rules for fields migrated?
+* All Validation Rules for tables migrated?
+
 * YesNo Datatype
     * to nullable bit
     * The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
@@ -40,7 +40,7 @@
 
 * Migration doesn't work with MDW file; needs to be removed
 
-### Lookup columns & Queries
+### Lookup columns & Queries/views
 
 Lookup columns:
 * 109 Lookup columns
@@ -48,31 +48,109 @@ Lookup columns:
 * 18 have static mappings like 0 for N, 1 for Y, 9 for blank
     * 5 'categories' of mappings, could be worthwhile to also refer to an externalized definition to avoid future copy&paste and increase consistency (e.g. always representing 0 with N instead of No in one case)
 * 74 have direct SQL SELECT statements
-    * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalized in dedicated queries/views
+    * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalized/unified in dedicated queries/views
     * ~13 overall 'categories' of mappings (assuming minor differences can be unified), worthwhile to try and unify the ones with minor differences
 	
-art_person_deduplicate (select query) used in
+Notes: partially analyzed by custom CSV dump of Access table definions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
+
+String concatenation in Access is done through &, e.g. person.lastname & " " & person.firstname. If a field contains NULL, then an empty string '' ist used. In SQL Server however a concatenation as done with + (person.lastname + ' ' + person.firstname) will result in a NULL value itself, if one or more columns contain NULL by themselves. Instead of using +, the function CONCAT can be used to avoid testing for IsNull on every nullable field. E.g. CONCAT(person.lastname, ' ', person.firstname)
+
+In SQL 'ordinary' views can not have an order criteria. As a workaround, a SELECT with TOP <max number> can be used.
+	
+#### art_person_deduplicate (select query) 
+
+used in:
 * art_sched_person
 * art_staff
 * art_staff_obs
 
 Issues:
-* Errors: identifier not converted (4)
-* Query definition contains 2 Format and 2 Iif statements
+* Syntax Errors: identifier not converted (4); View definition contains 2 Format and 2 Iif statements
 
-hdepartment_name (select query) in
+Solution: Create a view with this definition:
+```sql
+USE [HIVData2]
+GO
+
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[art_person_deduplicate]
+AS 
+
+SELECT TOP 9223372036854775807 WITH TIES   
+  art_person.ID, 
+  CONCAT(art_person_1.NameLast, ' ', art_person_1.NameFirst, ', ', art_person_1.Position, ' (' + art_person_1.phone + ')', IIf(art_person.ID<>art_person.DeDuplicate_ID, ' (VOIDED)', '')) AS person, 
+  art_person.DeDuplicate_ID
+FROM art_person 
+  INNER JOIN art_person AS art_person_1 ON art_person.DeDuplicate_ID = art_person_1.ID
+ORDER BY Person;
+
+GO
+```
+
+TODO: There is no immideate replacement for the FORMAT function used in Access; formatting for now is not done. One solution is to manually split the phone string into its components and add/concat spacces in between.
+
+#### hdepartment_name (select query) 
+
+used in:
 * psm_relocate (fields hdepartment_id_send and hdepartment_id_recv)
 
 Issues: 
-* Errors: identifier not converted (2)
-* Query definition contains a Trim and an Iif statement
+* Errors: identifier not converted (2); Query definition contains a Trim and an Iif statement
 
-map_regimen_stock_data (select query) in
+Solution: Create a view with this definition
+```sql
+USE [HIVData2]
+GO
+
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[hdepartment_name]
+AS 
+
+SELECT TOP 9223372036854775807 WITH TIES   
+  code_hdepartment.ID,
+  CONCAT(
+    LTRIM(RTRIM(
+      CONCAT(
+	    [hfacility_name], 
+	    ' ', 
+	    IIf([hservice]=294,[name_healthdept],'')
+	  )
+    )),
+    ' (', 
+    concept_hservice.concept_name, 
+    '), ',
+    concept_district.concept_name
+  ) AS SiteName
+
+FROM (concept AS concept_district 
+  INNER JOIN code_hfacility ON concept_district.ID = code_hfacility.district) 
+  INNER JOIN (code_hdepartment 
+  INNER JOIN concept AS concept_hservice ON code_hdepartment.hservice = concept_hservice.ID) 
+  ON code_hfacility.ID = code_hdepartment.hfacility_id
+
+ORDER BY SiteName;
+```
+
+#### map_regimen_stock_data (select query) 
+
+used in:
 * map_regimen_supply_rule
 
 No migration issues
 
-supply_item_label (select query) in
+#### supply_item_label (select query) 
+
+used in:
 * art_drug_stocks
 * map_regimen_supply
 * map_supply_item_cms_code
@@ -86,16 +164,46 @@ supply_item_label (select query) in
 * supply_item_set
 
 Issues:
-* Warning: View columns with same name (concept_3.concept_name and concept_4.concept_name)
-* Unable to open view in SQL Server: Msg 245, Level 16, State 1, Line 2; Conversion failed when converting the varchar value ')' to data type smallint.
+* Warning: View columns with same name (concept_3.concept_name and concept_4.concept_name). For views every column needs to have an unique name, 
+* With automatic migration the resulting view on SQL Server can not be used. Unable to open view in SQL Server: Msg 245, Level 16, State 1, Line 2; Conversion failed when converting the varchar value ')' to data type smallint.
 
-to be removed / historical:
+Solution: Create view with following definition
+```sql
+USE [HIVData2]
+GO
+
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE VIEW [dbo].[supply_item_label]
+AS 
+
+SELECT TOP 9223372036854775807 WITH TIES
+  supply_item.ID, 
+  CONCAT(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')') AS supply_item_label, 
+  concept_3.concept_name as concept_3_name, 
+  concept_4.concept_name as concept_4_name
+FROM concept 
+INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) 
+INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) 
+INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
+
+ORDER BY supply_item_label;
+```
+
+#### to be removed / historical:
+
 * Malaria_append_DL29
 * malaria_append_query
 * Malaria_append_query_DL30
 * DL30_sites_not_appended
 * malaria_dl30_appended
 * malaria_file
+
+#### Unknown purpose, unused?
 
 not referred in lookup columns / unknown queries / to be removed?
 * art_staff_obs_app (append query)
@@ -104,9 +212,9 @@ not referred in lookup columns / unknown queries / to be removed?
 * summation_check_anc (select query)
 * Merging_temp_table (select query) 
 
-code_yn doesn't exist, but referred in code_hdepartment.htc_mohcertified. To be removed?
+#### code_yn 
 
-Notes: partially analyzed by custom CSV dump of Access table definions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
+Query doesn't exist, but referred in code_hdepartment.htc_mohcertified. To be removed?
 
 ### Datatype Currency
 
@@ -264,7 +372,7 @@ ORDER BY psm_relocate.supply_item_ID, psm_relocate.move_date, psm_relocate.hdepa
 
 1. Update above DELETE statement with updated list of IDs
 
-### psm_relocate table view in Access doesn't fully work
+### psm_relocate in Access datasheet view has errors when using filters or sort
 
 "Syntax error in query. Incomplete query clause." when sorting table psm_relocate via columns already in Access. 
 

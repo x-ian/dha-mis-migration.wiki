@@ -22,6 +22,7 @@ DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 1
 
 1. Start migration wizard
 1. Select all tables from Access DB except MSys... and deselect queries
+1. Select queries: map_regimen_stock_data
 1. Let SSMA create a new SQL Server DB
 1. Don't link tables
 
@@ -52,3 +53,10 @@ ORDER BY 1
 ```
 1. Select whole result and copy/paste and execute into another new query windows of SSMS
 1. Adjust constraint for htc_person.email according to [[Access-Findings]].
+1. Manually create view art_person_deduplicate according to [[Access-Findings]]
+1. Manually create view hdepartment_name according to [[Access-Findings]]
+1. Manually create view supply_item_label according to [[Access-Findings]]
+
+### Access
+
+(Re-)link tables and queries
