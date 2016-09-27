@@ -4,6 +4,10 @@
 
 [[Access-Findings]]
 
+[[Access-Frontend-Findings]]
+
+[[Bigger-Topics]]
+
 ### SQL Server installation
 
 * Install SqlExpress & SQL Server Management Studio
@@ -13,7 +17,8 @@
 * Activate TCP/IP protocol via Config Manager
 * Verify that under Server properties SQL Server and Win Auth mode are both activated
 
-For CSV Table&Data Dumps:
+For CSV TableDef & Data Dumps:
+
 1. Install NodeJS
 1. Install additional modules from command prompt
 ```
@@ -34,13 +39,14 @@ npm install --save async
 1. MySQL Workbench migration
 
 Outcome:
+
 * No views
 * Table migration without warnings, errors (!!!!)
 
 ### Remove Access Security
 
 1. Create empty DB
-1. Import external data (tables & queries) from another DB
+1. Import external data (all tables except the internal MSys... & queries) from another DB
 
 ### Stuff
 
@@ -66,9 +72,10 @@ End Sub
 
 ### Resources
 
-* https://msdn.microsoft.com/en-us/library/bb188204(SQL.90).aspx
-* https://dev.mysql.com/doc/workbench/en/wb-migration-database-access.html
-* http://www.fmsinc.com/microsoftaccess/sqlserverupsizing/how/index.htm
-* https://developer.microsoft.com/en-us/microsoft-edge/tools/vms/
-* https://sites.google.com/site/easylinuxtipsproject/oldgrub
-
+* [[https://msdn.microsoft.com/en-us/library/hh313060(v=sql.110).aspx]]
+* [[https://blogs.msdn.microsoft.com/ssma/2011/03/06/access-to-sql-server-migration-handling-schema-migration-issues/]]
+* [[https://msdn.microsoft.com/en-us/library/bb188204(SQL.90).aspx]]
+* [[https://dev.mysql.com/doc/workbench/en/wb-migration-database-access.html]]
+* [[http://www.fmsinc.com/microsoftaccess/sqlserverupsizing/how/index.htm]]
+* [[https://developer.microsoft.com/en-us/microsoft-edge/tools/vms/]]
+* [[https://sites.google.com/site/easylinuxtipsproject/oldgrub]]

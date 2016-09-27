@@ -1,10 +1,12 @@
 ## Overview
 
-### Features to be lost / Not-migratable
+### Features to be lost / Not migrate-able
 
 * UI-related definitions for tables and columns like captions, formats and input masks
 * Lookup columns need to be moved from table definitions into forms
 * Ability to directly edit data in GridView for single tables with lookup column logic or input masks
+* Automatic 'Push' for data updates between different Access-only users. In MSSQL a pull or refresh is required if data on the server changed. Doesn't appear to be relevant here and unclear if this even works with the current split in frontend and backend DBs.
+* Without any further scripting, the a completely-offline-scenario doesn't work. This could be useful for presentation, testing or dev purposes.
 
 * Automatic Lookup Tables (queries and display controls)
 * Captions for Fields and Tables
@@ -13,7 +15,7 @@
 * VBA code
 * Validation Texts
 
-### Migratable
+### Migrate-able
 
 * Tables
 * Indexes
@@ -30,10 +32,30 @@
     * Converted to nullable bit
     * The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
     * In VBA code 0: true, -1: false; In Access export 1: true, 0: false; Impact on VBA code or other expressions?
-* Unlike Access states when opening the Design view of a linked table, it still allows to chage at least some of its settings. E.g. Format patterns for a field like phone number can be entered and are used in the default data sheet view. However these changes will get overwritten after re-linking the table. It is unclear if such UI-related features will work the same way as in the Access-only environment (e.g. automatically being used in derived forms, ...). If yes, then it could be worthwhile to explore this further. As these settings get overwritten during each (re)link (as their is no place on the MSSQL table definitions), it might be helpful have some VBA code adding them automatically. 
+* Unlike Access states when opening the Design view of a linked table, it still allows to change at least some of its settings. E.g. Format patterns for a field like phone number can be entered and are used in the default data sheet view. However these changes will get overwritten after re-linking the table. It is unclear if such UI-related features will work the same way as in the Access-only environment (e.g. automatically being used in derived forms, ...). If yes, then it could be worthwhile to explore this further. As these settings get overwritten during each (re)link (as their is no place on the MSSQL table definitions), it might be helpful have some VBA code adding them automatically. 
     * [[http://sourcedaddy.com/ms-access/modifying-linked-tables.html]]
 	* [[https://bytes.com/topic/access/answers/207818-change-input-mask-code]]
 * Date vs Time fields: Access seems to somehow automatically decide when to use date only and when to use time only input fields (maybe based on Input mask?). In MSSQL both types are created as datetime fields. Unsure if the date or time validation rules work properly in every scenario. E.g. for art_clinic_obs.starttime the generated SQL constraint also includes checks of the (min?) date, not only the time (of visit day?): (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL)). For this case this check look good, as Access internal stores every time-only field with the date 12/30/1899.
+* Transactional behaviour?
+
+#### Keys used in Access-to-MSSQL
+
+When you create an ODBC-linked table, Office Access looks first for a clustered unique index. Each SQL Server table can only have one clustered index, which determines the order in which the data is physically stored. The clustered index does not have to be the primary key and does not even have to be a unique index (if not, SQL Server adds a value for each row that makes it unique). If all your unique indexes are nonclustered, Office Access uses the one that happens to be listed first alphabetically, which may not be the most efficient choice.
+
+If you have an index that you want Office Access to use for the keyset, it should either be a clustered index or it should have a name that sorts to the top of an alphabetical list. To control the choice of index programmatically or when you don't have control over the index names on SQL Server, there is no Office Access property that you can set in code. However, you can do something that seems like it shouldn't be possible: you can execute a Data Definition Language (DDL) query in Office Access that creates an index on the Office Access link itself, without affecting the linked SQL Server table. If you want to change a link from using one unique index to using another, you first must drop the index being used, because Office Access prevents you from creating a second unique index for a link that already has one assigned.
+
+from [[https://technet.microsoft.com/en-us/library/bb188204(v=sql.90).aspx]]
+
+### new errors(?)
+
+Synchronization Error	Introducing FOREIGN KEY constraint 'art_person${CA55C24B-9004-47AF-80C6-3B6BBDB84807}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
+Could not create constraint or index. See previous errors.
+
+Synchronization Error	Introducing FOREIGN KEY constraint 'concept${4A80ABC1-7C3F-4BBB-A42C-BAF71EED6BCD}' on table 'concept' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
+Could not create constraint or index. See previous errors.
+
+Synchronization Error	Introducing FOREIGN KEY constraint 'htc_person${83AFCB26-7BC2-4DC4-B3BC-34BCE09B2294}' on table 'htc_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
+Could not create constraint or index. See previous errors.
 
 ## Findings
 
@@ -54,6 +76,8 @@ No problem for migration, but maybe these empty table are no longer or not yet n
 
 ### Lookup columns & Queries/views
 
+TODO: Unsure about current approach of using queries. Is appears as if they are not only part of the bacckend, but if necessary also copied to the frontends (instead of being linked in). E.g. query art_person_duplicate exists both in backend and DE frontend. Does it even make sense to migrate them to MSSQL or should they simply remain in their respective frontends as 'native' Access queries accessing the linked tables from MSSQL?
+
 Lookup columns:
 
 * 109 Lookup columns
@@ -64,11 +88,13 @@ Lookup columns:
     * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalised/unified in dedicated queries/views
     * ~13 overall 'categories' of mappings (assuming minor differences can be unified), worthwhile to try and unify the ones with minor differences
 	
-Notes: The Lookup definition can be summaries and partially analysed by custom CSV dump of Access table definitions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
+When linking queries into Access through ODBC, they simply appear as tables.
 
 String concatenation in Access is done through &, e.g. person.lastname & " " & person.firstname. If a field contains NULL, then an empty string '' ist used. In MSSQL however a concatenation is done with + (like person.lastname + ' ' + person.firstname) and will result in a NULL value itself, if one or more columns contain NULL. Instead of using + as also done through the migration assistant, the function CONCAT can be used to avoid testing for IsNull on every nullable field. This leads to CONCAT(person.lastname, ' ', person.firstname).
 
 In SQL 'ordinary' views can not have an order criteria. As a workaround, a view definition with TOP <max number> can be used.
+
+Notes to myself: The Lookup definition can be summaries and partially analysed by custom CSV dump of Access table definitions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
 	
 #### art_person_deduplicate (select query) 
 
@@ -84,7 +110,7 @@ Issues:
 
 Solution: Create a view with this definition:
 ```sql
-USE [HIVData2]
+USE [HIVData]
 GO
 
 SET ANSI_NULLS ON
@@ -121,7 +147,7 @@ Issues:
 
 Solution: Create a view with this definition
 ```sql
-USE [HIVData2]
+USE [HIVData]
 GO
 
 SET ANSI_NULLS ON
@@ -189,7 +215,7 @@ Issues:
 
 Solution: Create view with following definition
 ```sql
-USE [HIVData2]
+USE [HIVData]
 GO
 
 SET ANSI_NULLS ON
@@ -237,6 +263,14 @@ not referred in lookup columns / unknown queries / to be removed?
 
 Query doesn't exist, but referred in code_hdepartment.htc_mohcertified. To be removed?
 
+### Database Documenter
+
+The MS Office Access database engine cannot find the input table or query 'NMCP_DL29_export'. Make sure it exists and that its name is spelled correctly.
+Unable to document Query 'Malaria_append_DL_29'. Continue?
+
+Unable to find item. 
+Unable to document Query 'summation_check_anc'. Continue?
+
 ### Datatype Currency
 
 * used 3x in pop_map and pop_sex_district
@@ -271,12 +305,14 @@ Query doesn't exist, but referred in code_hdepartment.htc_mohcertified. To be re
 * incorrect syntax near '>': art_clinic_obs
     * Change validation rule for start time to: Between #6:30:00 AM# And #6:00:00 PM# Or Is Null
     * Change validation rule for end time to: Between #8:30:00 AM# And #11:30:00 PM# Or Is Null
+    * TODO: In recent version of DB parenthesis were introduced around the times. Necessary?
 
 * incorrect syntax near '>': htc_site_obs
     * doesn't contain any record; similar problem like above art_clinic_obs
     * Change validation rule for start time to: Between #6:30:00 AM# And #6:00:00 PM# Or Is Null
     * Change validation rule for end time to: Between #8:30:00 AM# And #11:30:00 PM# Or Is Null
-
+    * TODO: In recent version of DB parenthesis were introduced around the times. Necessary?
+	
 * incorrect syntax near the keyword like: htc_person
     * Validation for field email contains the word/function Like. SSMA can't parse this expression.
     * Replace validation prior of migration from 
@@ -285,11 +321,11 @@ Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
 ```
 to
 ```
-Is Null
+Is Null Or Is Not Null
 ```
 and after migration modify constraint on MSSQL to
 ```
-(([email] IS NULL OR ([email] LIKE '%_@_%_.__%' AND [email] NOT LIKE '%[ ,.]%))) (not yet tested!)
+[email] IS NULL OR ([email] LIKE '%_@_%_.__%' AND [email] NOT LIKE '%[ ,.]%')
 ```
 
 ### Time-only date fields
@@ -317,7 +353,9 @@ Still migratable, but maybe readonly through Access frontend.
 
 ### Tables without PK 
 
-Still migratable, but maybe readonly through Access frontend.
+Tables in Access with an AutoNumber field and the column name ID (maybe even as only part of its name) will be automatically treated as an PK/index field in Access (according to some source on the web; maybe additional validation useful). During the migration to MSSQL these fields are automatically treated as Primary Keys and do not require additional attention.
+
+However some tables do not fit into the above category. They are still migrate-able, but according to some web sources maybe readonly through Access frontends. In my tests with the Access 2007 and MSSQL 2014 this wasn't the case, but it still seems advisable to add 
 
 * map_supply_item_cms_code: Field cms_code unique & not nullable, but not PK
 * map_user: Field user unique & not nullable, but no PK
@@ -361,7 +399,7 @@ For now the problematic records were deleted to satisfy the unique constraint. B
 
 The following statement from the VBA Immediate windows was used to clean up the records: 
 ```
-DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155);"
+DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155, 34503, 34497, 34501, 34498, 35228, 35226, 34814, 34806);"
 ```
 
 In case the above calculation of duplicates needs to be rerun, follow these steps:
@@ -386,9 +424,9 @@ FROM psm_relocate INNER JOIN psm_relocate_duplicates1 ON (psm_relocate.move_date
 ORDER BY psm_relocate.supply_item_ID, psm_relocate.move_date, psm_relocate.hdepartment_id_send, psm_relocate.hdepartment_id_recv, psm_relocate.expiry_date;
 ```
 
-1. Export or copy/paste results of query psm_relocate)duplicates2 into Excel/Texteditor and search&replace.
+1. Export or copy/paste results of query psm_relocate_duplicates2 into Excel/Texteditor and search&replace to get all IDs in one line separated by a comma.
 
-1. Update above DELETE statement with updated list of IDs
+1. Update above DELETE statement with updated list of IDs from previous step.
 
 ### psm_relocate in Access datasheet view has errors when using filters or sort
 
