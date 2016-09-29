@@ -28,6 +28,10 @@ npm install --save fs
 npm install --save async
 ```
 
+Enable sa account with remote access:
+
+    * [[http://superuser.com/questions/730994/default-sa-password-of-sql-server-automatically-installed-by-sharepoint-server-2]]
+
 ### MySQL Workbench Migration
 
 1. Access 2007
@@ -57,6 +61,7 @@ Outcome:
     * SQL Server: Pre-installed with Windows aka outdated
     * SQL Server Native Client 11.0: Used to be the primary ODBC driver; comes with SQL Server 2014 installation; but according to [[https://msdn.microsoft.com/library/ms131415.aspx]] no longer supported
     * ODBC Driver 11 for SQL Server: Nowadays the preferred choice of the day [[https://msdn.microsoft.com/library/mt654048.aspx]]
+* Access QueryDefinition Types (128 unions, 0 selects, 16 crosstabs, 64 appends, 32 Deletes, 80 Make Tables, 48 Updates)
 * Rename Access tables
 ```
 Sub CDDB_ChopTableName()

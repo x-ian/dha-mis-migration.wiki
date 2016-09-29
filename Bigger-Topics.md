@@ -7,9 +7,11 @@ Potentially moving 'heavy queries' from Frontends to MSSQL views. But custom VBA
 Bound vs. Unbound Access apps
 
 Differentiate between backend calls and frontend/report processing time
+
 #### SQL Server Profiler 
 
 Traces every interaction with MSSQL, e.g. also all ODBC calls from Access. Access uses a variety of different access approaches, so it might not always be obvious how a request from Access is mapped to SQL. Either through parameterized queries, direct SQL statements or stored procedures (e.g. for paging). The duration of each interaction is included in the trace, so 
+
 #### Windows Performance Monitor
 
 Useful Stats:
@@ -21,8 +23,6 @@ Useful Stats:
 #### Single-user test with long running queries/reports
 
 #### Multi-user test with many concurrent edits
-
-### Testing
 
 ### Security / Auditing
 

@@ -36,14 +36,14 @@ go
 exec sp_addrolemember 'db_owner', 'root'
 go
 ```
-1. Check file dha-mis-migration/nodesjs/tedious-csv-dump.js for correct credendials and DB connect configs
+1. Check file dha-mis-migration/nodesjs/tedious-csv-dump.js for correct credentials and DB connect configs
 1. Run Batch file dha-mis-migration/nodesjs/tedious-csv-dump.bat (CSV files are created in Desktop/csv-export-sql)
 
 ### Compare all CSV files of both directories
 
 E.g. under Windows with [[WinMerge|http://winmerge.org/]] or under *nix with diff. Note that obs-access.csv results in an out-of-memory error of WinMerge.
 
-Expected difference are mainly due to different representations ofthe value 0 within float datatype.
+Expected difference are mainly due to different representations of the value 0 within float datatype.
 
 ## Table Def overview/comparison
 
@@ -56,3 +56,24 @@ SQL Server:
 
 1. Check file dha-mis-migration/nodesjs/tedious-tabledef-dump.js for correct credendials and DB connect configs
 1. Run Batch file dha-mis-migration/nodesjs/tedious-tabledef-dump.bat (CSV file is created in Desktop)
+
+## CSV dump from Queries
+
+With Access Backend:
+
+1. Open frontend
+1. Run script ExportAllQueries
+1. Copy all CSV files from Documents to new folder (e.g. csv-export-de-access-queries)
+1. Copy Desktop\File.txt to new folder
+1. Sort all lines for each file. Should be possible with PowerShell, but took forever: gci | ForEach-Object { gc $_.FullName | sort > "$($_.BaseName)" }. Instead under Unix this was much faster: find . -type f -exec sort -o {} {} \;
+
+
+1. Repeat for other frontends
+
+MSSQL Backend:
+
+1. Repeat steps from above Access Backend and adjust accordingly, e.g. create folder csv-export-de-sql-queries
+
+Compare results:
+
+1. Use a file diff (e.g. WinMerge under Windows) to search for (relevant) differences
