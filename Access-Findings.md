@@ -1,44 +1,83 @@
 ## Overview
 
+Relevant aspects and findings of the 'raw data' migration from the Access backend DB to MSSQL.
+
 ### Features to be lost / Not migrate-able
 
-* UI-related definitions for tables and columns like captions, formats and input masks
-* Lookup columns need to be moved from table definitions into forms
-* Ability to directly edit data in GridView for single tables with lookup column logic or input masks
-* Automatic 'Push' for data updates between different Access-only users. In MSSQL a pull or refresh is required if data on the server changed. Doesn't appear to be relevant here and unclear if this even works with the current split in frontend and backend DBs.
-* Without any further scripting, the a completely-offline-scenario doesn't work. This could be useful for presentation, testing or dev purposes.
-
-* Automatic Lookup Tables (queries and display controls)
-* Captions for Fields and Tables
-* Input Masks
-* Formats (like & &&& &&& &&& for phones)
-* VBA code
-* Validation Texts
+	* UI-related definitions on tables and columns: captions, formats and input masks (potentially workaround available)
+	* Validation Texts
+	* Aspects of backend-related Lookup Columns
+	* Edit data in datasheet view for tables using lookup column convenience (potentially workaround available)
+	* Automatic 'Push' for data updates between different Access-only users. In MSSQL an explicit pull/refresh is required if data on the server changed. At least within one Access DB data changes are automatically available to other users. Doesn't appear to be relevant here and unclear if this even works with the current split in frontend and backend DBs.
+	* The completely-offline-scenario but simply copying the DB files doesn't work. This could be useful for performance reasons, presentation, testing or dev purposes, but requires a local MSSQL installation and some custom scripting/processes.
 
 ### Migrate-able
 
-* Tables
-* Indexes
-* Views (Query in Access-lingo)
+	* Tables with relations
+	* Indexes
+	* Data Constraints
+	* Default values
+	* Select Queries, maybe Unions and Crosstabs too. But for now no query (from the backend DB is considered as there is little to no benefit having the backend DB queries migrated).
 
 ### To be validated
 
-* All Indexes migrated?
-* All Default values migrated? E.g. art_person.date works, but others like dates?
-* All Validation Rules for fields migrated?
-* All Validation Rules for tables migrated?
+	* All Lookup columns migrated?
+	* Exact defintion of lookup columns used?
+	* All Indexes migrated?
+	* All Default values migrated? E.g. art_person.date works, but others like dates?
+	* All Validation Rules for fields migrated?
+	* All Validation Rules for tables migrated?
+	* art_sched_person.art_sched_team_id is a simple number field, yet the migration marked it as a foreign key to art_sched_team
 
-* YesNo Datatype
-    * Converted to nullable bit
-    * The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column.
-    * In VBA code 0: true, -1: false; In Access export 1: true, 0: false; Impact on VBA code or other expressions?
-* Unlike Access states when opening the Design view of a linked table, it still allows to change at least some of its settings. E.g. Format patterns for a field like phone number can be entered and are used in the default data sheet view. However these changes will get overwritten after re-linking the table. It is unclear if such UI-related features will work the same way as in the Access-only environment (e.g. automatically being used in derived forms, ...). If yes, then it could be worthwhile to explore this further. As these settings get overwritten during each (re)link (as their is no place on the MSSQL table definitions), it might be helpful have some VBA code adding them automatically. 
-    * [[http://sourcedaddy.com/ms-access/modifying-linked-tables.html]]
-	* [[https://bytes.com/topic/access/answers/207818-change-input-mask-code]]
-* Date vs Time fields: Access seems to somehow automatically decide when to use date only and when to use time only input fields (maybe based on Input mask?). In MSSQL both types are created as datetime fields. Unsure if the date or time validation rules work properly in every scenario. E.g. for art_clinic_obs.starttime the generated SQL constraint also includes checks of the (min?) date, not only the time (of visit day?): (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL)). For this case this check look good, as Access internal stores every time-only field with the date 12/30/1899.
-* Transactional behaviour?
+	* YesNo Datatype
+		* SQL doesn't have a dedicated boolean type; often datatype bit is used and queries need to explicitly test for 0 (false) or 1 (true)
+	    * SSMA messages: "The bit column 'Voided' has no default value. To avoid problems with null values in Access applications, the default value '0' was added to target column."
+	    * Converted to nullable bit with default value 0, TODO: why not nullable?
+	    * Yes/No fields are not-nullable in Access
+	    * In VBA code 0: true, -1: false; In Access export and SQL 1: true, 0: false; Impact on VBA code or other expressions?
+		* used across 12 tables
+	* Transactional behaviour / concurrent edits?
+	* New errors(?):
+        * Synchronization Error	Introducing FOREIGN KEY constraint 'art_person${CA55C24B-9004-47AF-80C6-3B6BBDB84807}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints. Could not create constraint or index. See previous errors.
+		* Synchronization Error	Introducing FOREIGN KEY constraint 'concept${4A80ABC1-7C3F-4BBB-A42C-BAF71EED6BCD}' on table 'concept' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints. Could not create constraint or index. See previous errors.
+		* Synchronization Error	Introducing FOREIGN KEY constraint 'htc_person${83AFCB26-7BC2-4DC4-B3BC-34BCE09B2294}' on table 'htc_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints. Could not create constraint or index. See previous errors.
 
-#### Keys used in Access-to-MSSQL
+## General differences in Linked Tables between Access and MSSQL
+
+### Establish linked tables
+
+The Linked Table manager is still the main tool to manually establish links between an Access frontend and a MSSQL backend. This time a ODBC DSN (datasource name) is used. DSNs can be defined either system-wide for every user (via registry), just configured for a specific user (via registry) or taken from a file. 
+
+The File-based DSNs does not require any upfront system configuration and therefore can be easily passed around. Furthermore Access 'imports' the contents from the File-DSN (just a text/ini file) and basically uses a DSN-less connection after it was used. With this the frontend is 'self-contained' and can easily be used by another user/workstation as it knows by itself how and where to connect.
+
+However it needs to be carefully used as the password for the connection can be (and should be saved) somewhere. It will be cleartext in the DSN-file (which should be ok as only 'database admins' need access to it), but it seems that with enough effort it could also be possible to extract this password from the Access frontend. 
+
+MSSQL also offers Trusted connections where the current Windows user (from an Active Directory) is used to authenticate against MSSQL without exposing the passwords. Given the current understanding of both the environment at the office and this technical implementation, it seems like the best way forward.
+
+MS offers several ODBC drivers to connect to a MSSQL database:
+
+    * SQL Server: Pre-installed with Windows and extremely outdated
+    * SQL Server Native Client 11.0: Used to be the primary ODBC driver back in the days; still comes with SQL Server 2014 installation; but according to [[https://msdn.microsoft.com/library/ms131415.aspx]] no longer supported
+    * ODBC Driver 11 for SQL Server: Nowadays the preferred choice of the day [[https://msdn.microsoft.com/library/mt654048.aspx]]. If MSSQL is not installed, it requires an upfront installation on every system to be connected from.
+
+When using the Linked Table manager to link to MSSQL tables for the first name, every tables is prefixed with the schema name (dbo_ is the default). Every table can be manually renamed to match the current names, but this is a tedious activity. The following VBA script automises this process:
+```
+Sub CDDB_ChopTableName()
+	Dim tdf As DAO.TableDef
+	For Each tdf In CurrentDb.TableDefs
+		If Mid(tdf.Name, 1, 4) = "dbo_" Then
+			tdf.Name = Mid(tdf.Name, 5, 64)
+		End If
+	Next
+	Debug.Print "done"
+End Sub
+```
+
+Even more convenient is the script 'RelinkAllTables' which automatically links (and re-links) to all known tables by simply creating even the initial setup of the linked tables, even in an empty DB. With this script even the File-based DSN is no longer needed and can quickly establish the relevant links in any Access DB. (But when using username/password for the ODBC connection they need to be hard-coded in the script.) This approach could also be used to switch between different databases, e.g. for production, development, or testing.
+
+Linked Tables need to be updated whenever the definition of the underlying tables changes in MSSQL (columns and/or indexes).
+
+### Keys used in Access-to-MSSQL
 
 When you create an ODBC-linked table, Office Access looks first for a clustered unique index. Each SQL Server table can only have one clustered index, which determines the order in which the data is physically stored. The clustered index does not have to be the primary key and does not even have to be a unique index (if not, SQL Server adds a value for each row that makes it unique). If all your unique indexes are nonclustered, Office Access uses the one that happens to be listed first alphabetically, which may not be the most efficient choice.
 
@@ -46,82 +85,128 @@ If you have an index that you want Office Access to use for the keyset, it shoul
 
 from [[https://technet.microsoft.com/en-us/library/bb188204(v=sql.90).aspx]]
 
-### new errors(?)
+###  Workaround to bring back some UI-related conveniences:
 
-Synchronization Error	Introducing FOREIGN KEY constraint 'art_person${CA55C24B-9004-47AF-80C6-3B6BBDB84807}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
-Could not create constraint or index. See previous errors.
+Unlike Access states when opening the Design view of a linked table, it still allows to change at least some of its settings for fields. E.g. Format patterns for a field like phone number or Lookup Columns can be entered and are used in the default data sheet view. However these changes will get overwritten after re-linking the table. It is unclear if such UI-related configs on Linked Tables will always work the same way as in the Access-only environment (e.g. automatically being used in derived forms, ...). If yes, then it could be worthwhile to explore this further. As these settings get overwritten during each (re)link (as their is no place on the MSSQL table definitions), it might be helpful have some VBA code adding them automatically (maybe be even storing these config in MSSQL as extended properties for every table/field).
+    * [[http://sourcedaddy.com/ms-access/modifying-linked-tables.html]]
+	* [[https://bytes.com/topic/access/answers/207818-change-input-mask-code]]
 
-Synchronization Error	Introducing FOREIGN KEY constraint 'concept${4A80ABC1-7C3F-4BBB-A42C-BAF71EED6BCD}' on table 'concept' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
-Could not create constraint or index. See previous errors.
+### Updateable views
 
-Synchronization Error	Introducing FOREIGN KEY constraint 'htc_person${83AFCB26-7BC2-4DC4-B3BC-34BCE09B2294}' on table 'htc_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
-Could not create constraint or index. See previous errors.
+With MSSQL tables Access looses the implicit feature of having RowSource Lookup Column (semi-) automatically populate the generic datasheet with 'proper names' for relations with foreign keys (instead of displaying the name).
+
+There might be a way to gain back some/most of this convenience: View and Edit with RowSource Lookup columns appear to be possible; Create and Delete most likely not. However when then editing a row make sure that only columns from one underlying table of the view is changed. Another problem is that the RowSource property of a LinkedTable disappears, when relinking/updating the links. So these RowSource properties would need to be redefined as well. Maybe there is a clever way to automate this setup. Setup:
+1. A materialised view in MSSQL (https://msdn.microsoft.com/en-us/library/ms180800.aspx) with linking the Lookup values together
+1. Linking this view as a linked table into Access
+1. Define the identifying column for the 'base table'
+1. Configure RowSource properties for every column accordingly
+
+An alternative approach could be to create a 'continuation form' for every relevant linked table where a RowSource Lookup feature could be helpful.
+
+### Queries
+
+The current queries in the backend DB are either used as Lookup Columns, are historical leftovers or provide some assistance in admin activities. As the lookup columns won't work as they are right now and there is no need to keep the outdated query definition, none of these queries is currently considered to be worthwhile to migrate (unlike potentially some queries from the frontends). However as during the migration purpose they were included, the findings are listed below for future reference.
+
+When linking (select) queries aka views into Access through ODBC, they simply appear as linked tables.
+
+Differences between Access and MSSQL:
+
+    * String concatenation in Access is done through &, e.g. person.lastname & " " & person.firstname. If in a result column of a query one of the concatenated values is NULL, then an empty string '' ist used. In MSSQL however a concatenation is done with + (like person.lastname + ' ' + person.firstname) and will result in a NULL value itself, if one or more concatenated values contain NULL. Instead of using + (as it is also done through the migration assistant), the function CONCAT can be used to avoid testing for IsNull on every nullable field. This leads to CONCAT(person.lastname, ' ', person.firstname).
+    * In SQL 'ordinary' views can not have an order criteria. As a workaround, a view definition with TOP <max number> can be used.
+    * In general Access SQL is a superset of MSSQL SQL, therefore there are some expressions within Access that do not (easily) match to a MSSQL statement. These statements either need to be rewritten, or are simply executed on the frontend side (with most likely a severe performance bottleneck because more data needs to be fetched to the local DB).
+	* As per standard SQL, the order of records in a view is undefined whereas Access allows an ORDER BY criteria. However for MSSQL there is a workaround to allow view sorting (by using TOP 99999999999)
+	* Performance limitations: As Access SQL is more expressive (e.g. with the Iif statement) and the SQL parses of Access not always finds a way to efficiently create pure SQL statements for MSSQL, it simply retrieves the whole data set and then does the processing client-side on the frontend. This can be very inefficient.
 
 ## Findings
 
 ### Security
 
-* Migration doesn't work with MDW file; needs to be removed
+Migration doesn't work with MDW (workgroup) file; needs to be removed for the migration:
 
-### Empty tables
+	1. Create empty DB
+	1. Import external data (all tables except the internal MSys... & queries) from another DB
 
-No problem for migration, but maybe these empty table are no longer or not yet needed?
+	* A couple of ODBC connection choices:
+	    * Trusted Connection through current Windows provider
+		* Dedicated user created on SQL Server
+		    * Share one SQL Server account for all ODBC connections and have a Access-local setup to verify users
+			* Create a SQL Server user account for every valid DB user
+	* Create/update user/timestamp fields are currently managed in VBA code for every form. So these fields only get updated if this code is executed. Updates to the generic datasheet view won't automatically pick up the relevant values.
+	* If the SQL Server knows about all valid users, then it could automatically update these values on server side with triggers [[http://stackoverflow.com/questions/31634918/how-do-i-add-a-last-modified-and-created-column-in-a-sql-server-table]]
+	* But the current VBA code should continue to work with most likely only minor modification to the CurrentUser calls.
 
-* htc_obs.csv
-* htc_obs_dimensions.csv
-* htc_site_obs.csv
-* htc_site_person_obs.csv
-* htc_supervisor.csv
-* psm_ro_site.csv
+### Lookup Columns
 
-### Lookup columns & Queries/views
+Lookup columns with its RowSource setting serve multiple purposes from below in Access and blurry the line between client (UI) and server (backend) with convenient features:
 
-TODO: Unsure about current approach of using queries. Is appears as if they are not only part of the bacckend, but if necessary also copied to the frontends (instead of being linked in). E.g. query art_person_duplicate exists both in backend and DE frontend. Does it even make sense to migrate them to MSSQL or should they simply remain in their respective frontends as 'native' Access queries accessing the linked tables from MSSQL?
+    1. Define foreign key relationship (e.g. map District ID to District name) optionally define a constraint to ensure only valid foreign keys are used
+    1. Define a 'filtered' foreign key relationship with a WHERE clause, e.g. only allow relationship to certain parent concepts
+	1. Define the UI elements/component to be used for edit, e.g. a Combobox
+	1. Define a static set of possible values
+	1. Define formatting and behavior of the UI element, e.g. size of dropdown box and restriction to values of underlying query
+	1. 'Derived forms' inherit/copy these settings as defaults to set up standard UI elements
 
-Lookup columns:
+Lookup column rowsource properties can be defined in different flavours' (TODO: describe what the SSMA is doing in each case, if at all)
 
-* 109 Lookup columns
-* 17 Lookups make use of 5 predefined select queries
-* 18 have static mappings like 0 for N, 1 for Y, 9 for blank
-    * 5 'categories' of mappings, could be worthwhile to also refer to an externalised definition to avoid future copy&paste and increase consistency (e.g. always representing 0 with N instead of No in one case)
-* 74 have direct SQL SELECT statements
-    * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalised/unified in dedicated queries/views
-    * ~13 overall 'categories' of mappings (assuming minor differences can be unified), worthwhile to try and unify the ones with minor differences
+	* Lookup columns refering to pre-defined Access (Select) queries
+	* Lookup columns using direct SQL SELECT statements
+	* Lookup columns with static set of possible values (e.g. 'N', 'Y', '')
+
+Current usage of Lookup columns:
+
+	* 109 Lookup columns
+	* 17 Lookups make use of 5 predefined select queries
+	* 18 have static mappings like 0 for N, 1 for Y, 9 for blank
+	    * 5 'categories' of mappings, could be worthwhile to also refer to an externalised definition to avoid future copy&paste and increase consistency (e.g. always representing 0 with N instead of No in one case)
+	* 74 have direct SQL SELECT statements
+	    * ~30 queries across 6 categories are exact clones, for maintenance & consistency already candidates to be externalised/unified in dedicated queries/views
+	    * ~13 overall 'categories' of mappings (assuming minor differences can be unified), worthwhile to try and unify the ones with minor differences
 	
-When linking queries into Access through ODBC, they simply appear as tables.
+(Notes to myself: The Lookup definition can be summarised and partially analysed by custom CSV dump of Access table definitions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort)
 
-String concatenation in Access is done through &, e.g. person.lastname & " " & person.firstname. If a field contains NULL, then an empty string '' ist used. In MSSQL however a concatenation is done with + (like person.lastname + ' ' + person.firstname) and will result in a NULL value itself, if one or more columns contain NULL. Instead of using + as also done through the migration assistant, the function CONCAT can be used to avoid testing for IsNull on every nullable field. This leads to CONCAT(person.lastname, ' ', person.firstname).
+### Queries in Backend DB
 
-In SQL 'ordinary' views can not have an order criteria. As a workaround, a view definition with TOP <max number> can be used.
+**Action Item:** Remove queries of current backend DB altogether. Besides Lookup Column Select queries queries can't be referred from the frontends anyways. Appears that if they are required by the frontend, they are already duplicated. And Lookup RowSources won't work for the UI with AutoDropdown boxes.
 
-Notes to myself: The Lookup definition can be summaries and partially analysed by custom CSV dump of Access table definitions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort
-	
+These queries have been confirmed to be historical already:
+
+* Malaria_append_DL29: Database Documenter reports 'The MS Office Access database engine cannot find the input table or query 'NMCP_DL29_export'. Make sure it exists and that its name is spelled correctly.'
+* malaria_append_query
+* Malaria_append_query_DL30
+* DL30_sites_not_appended
+* malaria_dl30_appended
+* malaria_file
+
+These ones are not referred in lookup columns. If required by the frontend, they should already be duplicates of them there.
+
+* art_staff_obs_app (append query)
+* obs_dimension_append_query (append query)
+* ANC_New_Reg_validation (crosstab query)
+* summation_check_anc (select query): Database Documenter was unable to document query.
+* Merging_temp_table (select query) 
+
+If in future, e.g. to import new Malaria list or other administrative purpose, temporary queries are required, they might either be moved to the Admin frontend or a new 'Backend-Frontend' Access DB with linked tables to MSSQL can be used. This also might make sense to continue using Access to quickly view data from the tables.
+
 #### art_person_deduplicate (select query) 
 
 used in:
 
-* art_sched_person
-* art_staff
-* art_staff_obs
+	* art_sched_person
+	* art_staff
+	* art_staff_obs
 
-Issues:
-
-* Syntax Errors: "identifier not converted (4); View definition contains 2 Format and 2 Iif statements"
+Issues: Syntax Errors with "identifier not converted (4); View definition contains 2 Format and 2 Iif statements"
 
 Solution: Create a view with this definition:
 ```sql
 USE [HIVData]
 GO
-
 SET ANSI_NULLS ON
 GO
-
 SET QUOTED_IDENTIFIER ON
 GO
-
 CREATE VIEW [dbo].[art_person_deduplicate]
 AS 
-
 SELECT TOP 9223372036854775807 WITH TIES   
   art_person.ID, 
   CONCAT(art_person_1.NameLast, ' ', art_person_1.NameFirst, ', ', art_person_1.Position, ' (' + art_person_1.phone + ')', IIf(art_person.ID<>art_person.DeDuplicate_ID, ' (VOIDED)', '')) AS person, 
@@ -129,7 +214,6 @@ SELECT TOP 9223372036854775807 WITH TIES
 FROM art_person 
   INNER JOIN art_person AS art_person_1 ON art_person.DeDuplicate_ID = art_person_1.ID
 ORDER BY Person;
-
 GO
 ```
 
@@ -139,26 +223,20 @@ TODO: There is no immediate replacement for the FORMAT function used in Access; 
 
 used in:
 
-* psm_relocate (fields hdepartment_id_send and hdepartment_id_recv)
+	* psm_relocate (fields hdepartment_id_send and hdepartment_id_recv)
 
-Issues:
- 
-* Errors: "identifier not converted (2); Query definition contains a Trim and an Iif statement"
+Issue: Error at "identifier not converted (2); Query definition contains a Trim and an Iif statement"
 
 Solution: Create a view with this definition
 ```sql
 USE [HIVData]
 GO
-
 SET ANSI_NULLS ON
 GO
-
 SET QUOTED_IDENTIFIER ON
 GO
-
 CREATE VIEW [dbo].[hdepartment_name]
 AS 
-
 SELECT TOP 9223372036854775807 WITH TIES   
   code_hdepartment.ID,
   CONCAT(
@@ -174,13 +252,11 @@ SELECT TOP 9223372036854775807 WITH TIES
     '), ',
     concept_district.concept_name
   ) AS SiteName
-
 FROM (concept AS concept_district 
   INNER JOIN code_hfacility ON concept_district.ID = code_hfacility.district) 
   INNER JOIN (code_hdepartment 
   INNER JOIN concept AS concept_hservice ON code_hdepartment.hservice = concept_hservice.ID) 
   ON code_hfacility.ID = code_hdepartment.hfacility_id
-
 ORDER BY SiteName;
 ```
 
@@ -188,7 +264,7 @@ ORDER BY SiteName;
 
 used in:
 
-* map_regimen_supply_rule
+	* map_regimen_supply_rule
 
 No migration issues
 
@@ -196,37 +272,33 @@ No migration issues
 
 used in:
 
-* art_drug_stocks
-* map_regimen_supply
-* map_supply_item_cms_code
-* supply_item_ID
-* psm_dist_batch
-* psm_DL_item
-* psm_relocate
-* psm_relocate_old
-* psm_ro_item
-* psm_stock_report
-* supply_item_set
+	* art_drug_stocks
+	* map_regimen_supply
+	* map_supply_item_cms_code
+	* supply_item_ID
+	* psm_dist_batch
+	* psm_DL_item
+	* psm_relocate
+	* psm_relocate_old
+	* psm_ro_item
+	* psm_stock_report
+	* supply_item_set
 
 Issues:
 
-* Warning: "View columns with same name (concept_3.concept_name and concept_4.concept_name)." Every column in MSSQL views needs to have an unique name.
-* With automatic migration the resulting view on MSSQL can not be used leading to a "Unable to open view in MSSQL: Msg 245, Level 16, State 1, Line 2; Conversion failed when converting the varchar value ')' to data type smallint."
+	* Warning: "View columns with same name (concept_3.concept_name and concept_4.concept_name)." Every column in MSSQL views needs to have an unique name.
+	* With automatic migration the resulting view on MSSQL can not be used leading to a "Unable to open view in MSSQL: Msg 245, Level 16, State 1, Line 2; Conversion failed when converting the varchar value ')' to data type smallint."
 
 Solution: Create view with following definition
 ```sql
 USE [HIVData]
 GO
-
 SET ANSI_NULLS ON
 GO
-
 SET QUOTED_IDENTIFIER ON
 GO
-
 CREATE VIEW [dbo].[supply_item_label]
 AS 
-
 SELECT TOP 9223372036854775807 WITH TIES
   supply_item.ID, 
   CONCAT(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')') AS supply_item_label, 
@@ -236,175 +308,39 @@ FROM concept
 INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) 
 INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) 
 INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
-
 ORDER BY supply_item_label;
 ```
 
-#### to be removed / historical:
-
-* Malaria_append_DL29
-* malaria_append_query
-* Malaria_append_query_DL30
-* DL30_sites_not_appended
-* malaria_dl30_appended
-* malaria_file
-
-#### Unknown purpose, unused?
-
-not referred in lookup columns / unknown queries / to be removed?
-
-* art_staff_obs_app (append query)
-* obs_dimension_append_query (append query)
-* ANC_New_Reg_validation (crosstab query)
-* summation_check_anc (select query)
-* Merging_temp_table (select query) 
-
-#### code_yn 
-
-Query doesn't exist, but referred in code_hdepartment.htc_mohcertified. To be removed?
-
-### Database Documenter
-
-The MS Office Access database engine cannot find the input table or query 'NMCP_DL29_export'. Make sure it exists and that its name is spelled correctly.
-Unable to document Query 'Malaria_append_DL_29'. Continue?
-
-Unable to find item. 
-Unable to document Query 'summation_check_anc'. Continue?
-
-### Datatype Currency
-
-* used 3x in pop_map and pop_sex_district
-* replace with decimal?
-
-### Field name 'User'
-
-* Column 'User' has a name that might cause problems for the Access application to function correctly against MSSQL. At least if not properly enclosed within [].
-
-### Space in field names
-
-* Facility name, requires enclosing [] or rename to be more compliant with SQL
-* Organisational unit name, requires enclosing [] or rename to be more compliant with SQL
-
 ### Datatypes Float vs. Real vs. Decimal/numeric
 
-* Prefer Decimal whenever less precision than 38 digits is needed
-* [[http://stackoverflow.com/questions/1056323/difference-between-numeric-float-and-decimal-in-sql-server]]
+In general prefer Decimal whenever less precision than 38 digits is needed [[http://stackoverflow.com/questions/1056323/difference-between-numeric-float-and-decimal-in-sql-server]].
 
-### Constraint violations (due to newly introduced checks?)
+When leaving the Access frontend technology a raw data comparison leads to different representations of numbers. In particular the type MSSQL type float tends to return slightly different raw numbers (from a nodejs Javascript client). However when comaring the output of the Access frontend linked to the Access backend and an Access frontend linked to the MSSQL database, both Access frontends behave the same. Therefore no action points arise from this, just documented for reference.
 
-* art_person
-    * 5116 rows where qualification is null
-    * DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
-* psm_dist_item
-    * 10671 rows where units_adjusted (relocated) or consum_min is null
-    * DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
-    * DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
+Float representation of 0:
 
-### Sync errors due to syntax errors
+	* rounding differences in table obs
+	* -0.00 instead of 0.00
+	* -many 'close-to-0' floats like 1.0e-03 (0.001)
 
-* incorrect syntax near '>': art_clinic_obs
-    * Change validation rule for start time to: Between #6:30:00 AM# And #6:00:00 PM# Or Is Null
-    * Change validation rule for end time to: Between #8:30:00 AM# And #11:30:00 PM# Or Is Null
-    * TODO: In recent version of DB parenthesis were introduced around the times. Necessary?
+Datatype Currency:
 
-* incorrect syntax near '>': htc_site_obs
-    * doesn't contain any record; similar problem like above art_clinic_obs
-    * Change validation rule for start time to: Between #6:30:00 AM# And #6:00:00 PM# Or Is Null
-    * Change validation rule for end time to: Between #8:30:00 AM# And #11:30:00 PM# Or Is Null
-    * TODO: In recent version of DB parenthesis were introduced around the times. Necessary?
-	
-* incorrect syntax near the keyword like: htc_person
-    * Validation for field email contains the word/function Like. SSMA can't parse this expression.
-    * Replace validation prior of migration from 
-```
-Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
-```
-to
-```
-Is Null Or Is Not Null
-```
-and after migration modify constraint on MSSQL to
-```
-[email] IS NULL OR ([email] LIKE '%_@_%_.__%' AND [email] NOT LIKE '%[ ,.]%')
-```
-
-### Time-only date fields
-
-Access can use time-only date fields. Unsure when Access decides to use date or time; maybe through the defined input mask? Even when using time-only fields, the data is stored in an underlying datetime field. The date fraction of it is automatically set to '12/30/1899' (default minimum date value in Access?). Validation Rules for these fields do not need to specify this 'default' date fraction and the automatic migration also works, but constraints within MSSQL need to explicitly include this date. Like: (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL))
-
-Time-only fields are only actively used in table art_clinic_obs for the fields start_time and end_time and defined for table htc_site_obs which doesn't have any records.
-
-### Unusual data
-
-* psm_dist_item: Some very low numbers with min of -53992676 for ZCH
-* psm_dist_item: Some very high numbers with max of 54001108 for Pirimiti Health Centre
-
-### Float representation of 0
-
-* rounding differences in table obs
-* -0.00 instead of 0.00
-* -many 'close-to-0' floats like 1.0e-03
-
-### Nullable ID field
-
-Still migratable, but maybe readonly through Access frontend.
-
-* htc_prov is nullable and not required, although every row has a valid entry
-
-### Tables without PK 
-
-Tables in Access with an AutoNumber field and the column name ID (maybe even as only part of its name) will be automatically treated as an PK/index field in Access (according to some source on the web; maybe additional validation useful). During the migration to MSSQL these fields are automatically treated as Primary Keys and do not require additional attention.
-
-However some tables do not fit into the above category. They are still migrate-able, but according to some web sources maybe readonly through Access frontends. In my tests with the Access 2007 and MSSQL 2014 this wasn't the case, but it still seems advisable to add 
-
-* map_supply_item_cms_code: Field cms_code unique & not nullable, but not PK
-* map_user: Field user unique & not nullable, but no PK
-* population: Uniq with year, district, rururb, sex age5
-* pop_sex_district_hiv
-* NMCP_DL20_export, NMCP_DL21_export: No index at all
-* NMCP_DL_26_export, NMCP_DL30_export: Non-unique index 
-
-### supply_item
-
-* supply_item: not migrated at all, 189 rows missing
-* supply_tem.CMS_code 
-    * 68 of 189 rows with null value
-    * index defined with
-        * not required
-        * allow zero length
-        * but also index without duplicates
-
-Leads to unique key violations during import for all remaining 67 rows with null value for CMS_code.
-Workaround: Change Index definition in access from Unique to with duplicates?
-
-### Non-migrated tables due to lookup columns
-
-* code_facility_GPS: No PK, hfacility_id is lookup column
+	* used 3x in pop_map and pop_sex_district
+	* will be converted to MSSQL datatype Money
 
 ### psm_relocate unique index violation
 
-Unique index violation for combined index uniq on columns:
+Unique index violation for combined index uniq on columns with migration assistent (on combined index hdepartment_id_send, hdepartment_id_recv, supply_item_ID, move_date, expiry_date (optional, nullable)). Optional/nullable index field are treated differently between Access and MSSQL. While MSSQL reports a constraint violation for the 2+ records with a NULL value, Access allows them. There are 78 violations with each 2 or 3 rows resulting in 169 problematic records.
 
-* hdepartment_id_send
-* hdepartment_id_recv
-* supply_item_ID
-* move_date
-* expiry_date (optional, nullable)
+While not always desirable from the business logic, the current behaviour needs to be preserved (as there are valid cases of multiple relocation of the same drug at the same time). 
 
-Access allows this data constellation (maybe because the unique index was introduced/changed later?), whereas the MSSQL denies to insert these records according to the matching index. There are 78 violations with each 2 or 3 rows resulting in 169 problematic records.
+**Action item:** However some of the conflicting data also points to a data entry error. So it is advisable to extend the frontend to double-check if the user really wants to add another relocation of modify the existing one.
 
-The business meaning is unclear: Should it be possible to have multiple drug relocations for one facility of same drug on same day? If yes, then index definition might be wrong; if not, then data needs cleanup prior to migrate.
+For the data migration the constraint in Access should be weakened by removing the expiry_date from the combined index. Once the migration finished, manually modify the created constraint to include the expiry_date again with an conditional check. (**Action item:** to be done)
 
-For now the problematic records were deleted to satisfy the unique constraint. But the duplicate records have been randomly identified (e.g. without looking in other fields like dispatched units). Therefore it is not guaranteed that the correct duplicates were eliminated. 
+**Action item:** Validate the currently existing duplicates as some/most of them might be actually unwanted records. To identify them, follow these steps:
 
-The following statement from the VBA Immediate windows was used to clean up the records: 
-```
-DoCmd.RunSQL "delete from psm_relocate where id in (2211, 14606, 33485, 28843, 12624, 2658, 5389, 24425, 12206, 922, 750, 754, 1576, 2097, 12623, 2796, 12266, 1596, 12716, 22310, 409, 2096, 743, 892, 17526, 2661, 22283, 12267, 12286, 15423, 2704, 6854, 1597, 17353, 17103, 5388, 12489, 22272, 22288, 22290, 24424, 24435, 24460, 12197, 12195, 12200, 12205, 22835, 14398, 2971, 7657, 27166, 7658, 21832, 6281, 14317, 26874, 29780, 5418, 28820, 28821, 26873, 33476, 24442, 3987, 27010, 27015, 19154, 15806, 26981, 26868, 19165, 19386, 32771, 12210, 28344, 12213, 6789, 16413, 16411, 16412, 12620, 31352, 29909, 33030, 21419, 32155, 34503, 34497, 34501, 34498, 35228, 35226, 34814, 34806);"
-```
-
-In case the above calculation of duplicates needs to be rerun, follow these steps:
-
-1. Create a query 'psm_relocate_duplicates1' with this SQL definition:
+1. Create a query 'psm_relocate_duplicates_1' with this SQL definition:
 ```sql
 SELECT min(psm_relocate.id), psm_relocate.supply_item_id, psm_relocate.expiry_date, psm_relocate.move_date, psm_relocate.hdepartment_id_send, psm_relocate.hdepartment_id_recv, Count(*) AS Expr1
 
@@ -415,7 +351,7 @@ GROUP BY psm_relocate.supply_item_id, psm_relocate.expiry_date, psm_relocate.mov
 HAVING (((Count(*))>1))
 ```
 
-1. Create query 'psm_relocate_duplicates2':
+1. Create query 'psm_relocate_duplicates_2':
 ```sql
 SELECT psm_relocate.ID, psm_relocate.supply_item_ID, psm_relocate.move_date, psm_relocate.hdepartment_id_send, psm_relocate.hdepartment_id_recv, psm_relocate.expiry_date, psm_relocate.phone_authrecv, psm_relocate.move_units, psm_relocate.move_date, psm_relocate.move_rsn, psm_relocate.receive_packs, psm_relocate.receive_units, psm_relocate.receive_date, psm_relocate.User, psm_relocate.TimeStamp, psm_relocate.UpdateUser, psm_relocate.UpdateTimeStamp
 
@@ -424,23 +360,142 @@ FROM psm_relocate INNER JOIN psm_relocate_duplicates1 ON (psm_relocate.move_date
 ORDER BY psm_relocate.supply_item_ID, psm_relocate.move_date, psm_relocate.hdepartment_id_send, psm_relocate.hdepartment_id_recv, psm_relocate.expiry_date;
 ```
 
-1. Export or copy/paste results of query psm_relocate_duplicates2 into Excel/Texteditor and search&replace to get all IDs in one line separated by a comma.
+### Reference to non-existant query code_yn 
 
-1. Update above DELETE statement with updated list of IDs from previous step.
+Field code_hdepartment.htc_mohcertified refers non-existing query called code_yn. 
 
-### psm_relocate in Access datasheet view has errors when using filters or sort
+**Action Item:** to be deleted
 
-"Syntax error in query. Incomplete query clause." when sorting table psm_relocate via columns already in Access. 
+### Empty tables
 
-Unclear if this has a major impact on the application (maybe not). Might be that there is an Access bug (at least in 2007) where a simple reference of a query from the RowSource Lookup Column leads to this?
+No problem for migration, but maybe these empty tables are no longer or not yet needed?
+
+	* htc_obs.csv
+	* htc_obs_dimensions.csv
+	* htc_site_obs.csv
+	* htc_site_person_obs.csv
+	* htc_supervisor.csv
+
+	* psm_ro_item
+	* psm_ro_sheet
+	* psm_ro_site.csv
+
+	* psm_relocate_old
+
+**Action item:** To be removed
+
+### Non-migrated tables due to lookup columns
+
+	* code_facility_GPS: No PK, hfacility_id is lookup column, can't be migrated this way **Action Item:** as it is not used, remove the table altogether
+
+### Space in field names
+
+	* Facility name (in table code_hfacility_GPS), requires enclosing [] or rename to be more compliant with SQL. **Action item:** no longer relevant as the whole table will be removed
+	* Organisational unit name (table tblOrgUnit), requires enclosing [] or rename to be more compliant with SQL. **Action item:** table unused, remove table
+
+### Tables without PKs
+
+Tables in Access with an AutoNumber field and the column name ID (maybe even as only part of its name) will be automatically treated as an PK/index field in Access (according to some source on the web; maybe additional research useful). During the migration to MSSQL these fields are automatically treated as Primary Keys and do not require additional attention.
+
+However some tables do not fit into the above category. They are still migrate-able, but according to some web sources maybe readonly through Access frontends. In my tests with the Access 2007 and MSSQL 2014 this wasn't the case, but it still seems advisable to revise the PK/index configs 
+
+	* map_user: Field user unique & not nullable, but no PK, **Action Item:** not used, table to be deleted
+	* map_supply_item_cms_code: Field cms_code unique & not nullable, but not PK, **Action Item:** intermediate table for import, no need to migrate, potentially keep it as a local table in backend-frontend-access-db
+	* NMCP_DL20_export, NMCP_DL21_export: No index at all, **Action Item:** intermediate table for import, no need to migrate, potentially keep it in a backend-frontend-access-db
+	* NMCP_DL_26_export, NMCP_DL30_export: Non-unique index, **Action Item:** intermediate table for import, no need to migrate, potentially keep it in a backend-frontend-access-db
+	* population: Uniq with year, district, rururb, sex age5, **Action Item:** also moving to the backend/frontend db, not to migrate
+	* pop_sex_district_hiv, **Action Item:** introduce new field ID as PK
+
+### Constraint violations (due to newly introduced checks?)
+
+	* art_person, **Action Item:** run as follows
+	    * 51 rows where qualification is null
+	    * DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
+	* psm_dist_item **Action Item:** run as follows
+	    * 10671 rows where units_adjusted (relocated) or consum_min is null
+	    * DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
+	    * DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
+
+### Nullable ID field
+
+	* Field htc_prov.ID is not required and nullable, yet still the primary key. Nevertheless every row has a valid entry (nowadays?). Still migrate-able, but maybe readonly through Access frontend. **Action Item:** change to required and not nullable
+
+### supply_item
+
+	* supply_item: not migrated at all, 189 rows missing
+	* supply_tem.CMS_code 
+	    * unique, but not required index definition
+	    * 68 of 189 rows with null value
+
+MSSQL (or even SQL standard?) doesn't support this index constellation out of the box. Within MSSQL the NULL values are considered to be duplicates, in Access not. This leads to unique key violations during import for all remaining 67 rows with null value for CMS_code.
+
+Solution:
+
+    * Prior to migration change Index definition in A ccess from Unique to 'with duplicates' to allow import.
+	* After migration create below Filtered Index for MSSQL [[http://stackoverflow.com/a/3570832]] by executing this SQL statement:
+	
+```sql
+create index index_supply_item_allow_null unique on supply_item(CMS_code) 
+ where CMS_Code is not null;
+```
+
+### Field name 'User'
+
+	* Column 'User' has a name that might cause problems for the Access frontends to function correctly against MSSQL. 
+	* In SQL standard user is a reserved keyword. It is still working within MSSQL, but it needs to be enclosed within []. 
+	* The field user is used in 34 tables.
+	* Access query definitions that don't use enclosing brackets are still working (at least if not a SQL pass-through query). So Access seems to take of this. But when copy/pasting the SQL statement into the SSMS and excute it right on the server, it fails.
+
+For now leave it as it is as it shouldn't cause problems.
 
 ### SSMA_TimeStamp
 
 Due to different locking and concurrency behaviour, some tables (depending on the used columns) need an additional readonly column as a 'rowversion'. This is used by Access to detect and potentially cancel concurrent edits.
 
-* Relevant for Access Frontends for added concurrency as for some columns it can't detect whether its local dataset is still the most recent one on the server; apparently Access automatically detects such a column in linked tables and includes it in its UPDATE and DELETE statements.
-* Useful to add a TimeStamp column as a default to every MSSQL table.
-* MS recommends to switch to datatype rowversion, but the SSMS doesn't support it. Appears as if rowversion and timestamp are fully synonymic.
-* Should not/never be updated manually, e.g. via INSERT statements or (partial) data imports.
-* [[http://stackoverflow.com/a/12943961]]
-* [[https://support.office.com/en-us/article/Move-Access-data-to-a-SQL-Server-database-by-using-the-Upsizing-Wizard-5d74c0df-c8cd-4867-8d07-e6e759d72924?CorrelationId=6463e63a-3477-4526-8b62-5ae4f6c4b788&ui=en-US&rs=en-US&ad=US&ocmsassetID=HA010275537]]
+	* Relevant for Access Frontends for concurrency as for some columns it can't detect whether its local dataset is still the most recent one on the server; apparently Access automatically detects such a column in linked tables and includes it in its UPDATE and DELETE statements.
+	* Useful to add a TimeStamp column as a default to every MSSQL table.
+	* MS recommends to switch to datatype rowversion, but the SSMS doesn't support it. Appears as if rowversion and timestamp are fully synonymic.
+	* Should not/never be updated manually, e.g. via INSERT statements or (partial) data imports.
+	* [[http://stackoverflow.com/a/12943961]]
+	* [[https://support.office.com/en-us/article/Move-Access-data-to-a-SQL-Server-database-by-using-the-Upsizing-Wizard-5d74c0df-c8cd-4867-8d07-e6e759d72924?CorrelationId=6463e63a-3477-4526-8b62-5ae4f6c4b788&ui=en-US&rs=en-US&ad=US&ocmsassetID=HA010275537]]
+
+### Time-only date fields
+
+Access can use time-only date fields. Still Access stores a full timestamp including the date part, but defaults the date fraction automatically to '12/30/1899' (default minimum date value in Access?). Validation Rules in Access for these fields do not need to specify this 'default' date fraction and the automatic migration also works, but constraints within MSSQL need to explicitly include this date. Like: (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL))
+
+Time-only fields are only actively used in table art_clinic_obs for the fields start_time and end_time and defined for table htc_site_obs which doesn't have any records.
+
+### Sync errors due to syntax errors
+
+	* incorrect syntax near '>': art_clinic_obs
+	    * Change validation rule for start time to: (Between #6:30:00 AM# And #6:00:00 PM#) Or Is Null
+	    * Change validation rule for end time to: (Between #8:30:00 AM# And #11:30:00 PM#) Or Is Null
+	* same issue with htc_site_obs; however **Action Item:** nothing, as table to be removed anyways
+	
+	* incorrect syntax near the keyword like: htc_person 
+	    * Validation for field email contains the word/function Like. SSMA can't parse this expression.
+	    * Replace validation prior of migration from 
+```
+Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
+```
+to
+```
+Is Null Or Is Not Null
+```
+and after migration modify constraint on MSSQL to
+```
+[email] IS NULL OR ([email] LIKE '%_@_%_._%' AND [email] NOT LIKE '%[ ,;]%')
+```
+
+### Unusual data
+
+	* psm_dist_item: Some very low numbers with min of -53992676 for ZCH
+	* psm_dist_item: Some very high numbers with max of 54001108 for Pirimiti Health Centre
+
+**Action Item:** to be followed up with PSM
+
+### Add create/update user/timestamp to obs
+
+For storage and performance considerations the table obs doesn't have the default fields for create/update  user/timestamp. As within MSSQL these considerations shouldn't be relevant (anymore), for consistency reasons it makes sense to now add these fields to the obs table.
+
+**Action Item:** add them to table

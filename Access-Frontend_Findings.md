@@ -1,5 +1,13 @@
 ## Common
 
+### Validation messages are not user frontend
+
+* Error messages
+
+### Queries
+
+While it might be possible to move some/many of the query to a view definition on MSSQL, others might depend on local Access tables in the frontends. Unclear how these one can be detected.
+
 ### Query sorting
 
 The order of records within the queries seem to differ at time. In the SQL standard an ORDER BY can not be provided during view creation. MSSQL offers a workaround, but even with Access queries using linked tables appear to have (minor) differences in the sorting. Current assumption is that this doesn't matter too much.
@@ -11,6 +19,10 @@ Within Access AutoNumber IDs are already generated when a new record is about to
 ### ODBC call failed (error 3146): 
 
 Maybe old version of jet engine? https://support.microsoft.com/en-us/kb/303257. But seems that even with Access 2007 this error persists.
+
+### Newer Access versions
+
+More recent Access versions might have a more optimised communication layer between Access Frontends and MSSQL backend tables. It might be that more queries can be parsed and offloaded to the server. Worthwhile to explore.
 
 ## Admin Frontend
 
@@ -24,7 +36,7 @@ Unsure at the same time a new concept_set with new concepts can be created. If y
 ## DE Frontent
 
 6 Local tables (excluding linked tables of backend)
-~80 queries (21 select queries without params, 30 with params)
+~71 queries (35 without params, 36 with)
 21 Forms
 4 Reports
 2 Macros
@@ -38,7 +50,7 @@ In total 60 MB CSV data of query results were compared.
 
 ### Adding unregistered HTC counsellor with ID 4444 (which form?)
 
-DBEngine(0).OpenDatabase(DbPath) - OpenDatabase with LinkedTables leads to runtime error 3024 
+DBEngine(0).OpenDatabase(DbPath) - OpenDatabase with LinkedTables leads to runtime error 3024; once in Form_htc_provider_obs and twice in Form_obs_set. Instead of directly open the MDB files to use their index (which doesn't work with Linked Tables), it should be possible to rewrite this to directly use the proper queries.
 
 ### Invalid query art_clinic_obs_drug_set
 

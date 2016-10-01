@@ -47,33 +47,11 @@ Outcome:
 * No views
 * Table migration without warnings, errors (!!!!)
 
-### Remove Access Security
-
-1. Create empty DB
-1. Import external data (all tables except the internal MSys... & queries) from another DB
-
 ### Stuff
 
 * Upsizing wizard within Access only seems to know about older-ish SQL Server version. At least Access 2007 doesn't want to connect to SQL Server 2014 and according to some resource it only works with SQL Server 2005.
 * shift-double click to open DB in design mode
-* SQL Server ODBC Driver roundup
-    * 3 Drivers present
-    * SQL Server: Pre-installed with Windows aka outdated
-    * SQL Server Native Client 11.0: Used to be the primary ODBC driver; comes with SQL Server 2014 installation; but according to [[https://msdn.microsoft.com/library/ms131415.aspx]] no longer supported
-    * ODBC Driver 11 for SQL Server: Nowadays the preferred choice of the day [[https://msdn.microsoft.com/library/mt654048.aspx]]
 * Access QueryDefinition Types (128 unions, 0 selects, 16 crosstabs, 64 appends, 32 Deletes, 80 Make Tables, 48 Updates)
-* Rename Access tables
-```
-Sub CDDB_ChopTableName()
-	Dim tdf As DAO.TableDef
-	For Each tdf In CurrentDb.TableDefs
-		If Mid(tdf.Name, 1, 4) = "dbo_" Then
-			tdf.Name = Mid(tdf.Name, 5, 64)
-		End If
-	Next
-	Debug.Print "done"
-End Sub
-```
 
 ### Resources
 
