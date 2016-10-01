@@ -15,10 +15,11 @@ Traces every interaction with MSSQL, e.g. also all ODBC calls from Access. Acces
 #### Windows Performance Monitor
 
 Useful Stats:
-    * CPU usage
-	* Network Interface bandwidth
-	* Network Interface bytes/sec send
-	* Network Interface bytes/sec receive
+
+* CPU usage
+* Network Interface bandwidth
+* Network Interface bytes/sec send
+* Network Interface bytes/sec receive
 
 #### Single-user test with long running queries/reports
 

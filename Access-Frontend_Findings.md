@@ -74,21 +74,22 @@ Unable to document Query 'art_clinic_obs_drug_set'. Continue?
 ## Analyse frontend
 
 49 Local tables (excluding linked tables of backend)
-    * ~ 500 queries
-        * 369 select
-		    * 16 invalid, 233 with params, 120 without params
-        * 6 Make Table
-        * 7 Update
-        * 13 Delete
-        * 23 Append
-        * 63 Crosstab
-		    * 38 with params, 25 without params
-        * 16 Union
-		    * 11 with params, 5 without params
-    * 40 Forms
-    * 57 Reports
-    * 32 Macros
-    * ~4000 lines of VBA code
+
+* ~ 500 queries
+    * 369 select
+	    * 16 invalid, 233 with params, 120 without params
+    * 6 Make Table
+    * 7 Update
+    * 13 Delete
+    * 23 Append
+    * 63 Crosstab
+	    * 38 with params, 25 without params
+    * 16 Union
+	    * 11 with params, 5 without params
+* 40 Forms
+* 57 Reports
+* 32 Macros
+* ~4000 lines of VBA code
 
 ### dbSeeChanges
 
@@ -108,43 +109,44 @@ The SMS module contains a method called 'test'. Unsure about the scope and visib
 
 to be removed?:
 
-    * art_clinic_obs_outc_site_quart_new
-    * art_clinic_old
-    * art_regimens
-    * check_cd4
-    * concept_lev_rep_obs
-    * htc_site_agg
-    * map_regimen_supply_rule_frmdata
-    * psm_distribution_list_accpac
-    * psm_DL6_diff
-    * psm_DL6_diff_error
-    * psm_DL6_diff_error_sites
-    * psm_DL6_receive
-    * psm_relo_item_frmdata
-    * psm_relo_transact_frmdata
-    * psm_relo_transact_item_review
-    * psm_rule_supply_item_frmdata
-    * survival_set_data
-    * tb_data_year_quarter
+* art_clinic_obs_outc_site_quart_new
+* art_clinic_old
+* art_regimens
+* check_cd4
+* concept_lev_rep_obs
+* htc_site_agg
+* map_regimen_supply_rule_frmdata
+* psm_distribution_list_accpac
+* psm_DL6_diff
+* psm_DL6_diff_error
+* psm_DL6_diff_error_sites
+* psm_DL6_receive
+* psm_relo_item_frmdata
+* psm_relo_transact_frmdata
+* psm_relo_transact_item_review
+* psm_rule_supply_item_frmdata
+* survival_set_data
+* tb_data_year_quarter
 
 ### Performance Analyser
 
 Run for long time (exact time unknown)
-    * ~15 recommendations to add indexes to various fields to improve performance for different queries; impact unclear because usage of both reported tables and queries unknown.
-        * Table NMCP_DL27_export: Add index to '1109' to optimze query art_supervision_mainreport_tmptbl_team
-        * Table art_clinic_obs: Add index to fields year_qurater_id, car_regno, visit_date, start_... for query mileage
-        * art_supervision_mainreport_tmptbl: Add index to team for query art_supervision_mainreport_tmptbl
-        * concept: Add index to concept_id_parent, concept_name for query concept_period_label_all
-        * concept_ Add index to concept_ID_parent, sort_weight for query concept_sub_group_all
-        * concept: Add index to field Retired for query chksum_qry_right
-        * map_regimen_supply_rule: Add index to field default_rule for query art_drug_stock_consum_year_quarter
-        * map_regimen_supply_rule: Add index to active for query psm_regimen_consum_growth
-        * psm_DL_item: Add index to units_received for query psm_DL_chk_missing
-        * psm_DL_sheet: add index to receive_date for query psm_DL_chk_missing
-        * psm_relocate: Add index to field hdepartment_id_send, hdepartment_id_receive... for query psm_relocate_relo
-        * psm_rule_dim_de_list_tbl: Add index to field data_element for query concept_period_label_filter
-        * supply_item: Add index to field display_label for query psm_DL_export
-	* Many suggestions about additional relations between tables; impact unclear
+
+* ~15 recommendations to add indexes to various fields to improve performance for different queries; impact unclear because usage of both reported tables and queries unknown.
+    * Table NMCP_DL27_export: Add index to '1109' to optimze query art_supervision_mainreport_tmptbl_team
+    * Table art_clinic_obs: Add index to fields year_qurater_id, car_regno, visit_date, start_... for query mileage
+    * art_supervision_mainreport_tmptbl: Add index to team for query art_supervision_mainreport_tmptbl
+    * concept: Add index to concept_id_parent, concept_name for query concept_period_label_all
+    * concept_ Add index to concept_ID_parent, sort_weight for query concept_sub_group_all
+    * concept: Add index to field Retired for query chksum_qry_right
+    * map_regimen_supply_rule: Add index to field default_rule for query art_drug_stock_consum_year_quarter
+    * map_regimen_supply_rule: Add index to active for query psm_regimen_consum_growth
+    * psm_DL_item: Add index to units_received for query psm_DL_chk_missing
+    * psm_DL_sheet: add index to receive_date for query psm_DL_chk_missing
+    * psm_relocate: Add index to field hdepartment_id_send, hdepartment_id_receive... for query psm_relocate_relo
+    * psm_rule_dim_de_list_tbl: Add index to field data_element for query concept_period_label_filter
+    * supply_item: Add index to field display_label for query psm_DL_export
+* Many suggestions about additional relations between tables; impact unclear
 
 ### Database Documenter
 

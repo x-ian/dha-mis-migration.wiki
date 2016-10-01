@@ -57,5 +57,5 @@ ORDER BY 1
 
 (Re-)link to tables and queries (really necessary?) in frontends
 
-    * Either by manually using the Linked Table Manager / Import features (and potentially removing the dbo_ prefix of every linked table; see VBA script CDDB_ChopTableName for automatic renaming). Prior to this set up a ODBC File datasource to point to the MSSQL DB instance (by using a file-based DSN as opposed to a User or System based DSN), no additional ODBC config is required when copying the MDB frontend. Because Access automatically converts file-based DSNs into DSN-less connections.
-	* Or by Invoking the VBA script RelinkAllTables (uses DSN-less ODBC conncetion, which is encoded in VBA)
+* Either by manually using the Linked Table Manager / Import features (and potentially removing the dbo_ prefix of every linked table; see VBA script CDDB_ChopTableName for automatic renaming). Prior to this set up a ODBC File datasource to point to the MSSQL DB instance (by using a file-based DSN as opposed to a User or System based DSN), no additional ODBC config is required when copying the MDB frontend. Because Access automatically converts file-based DSNs into DSN-less connections.
+* Or by Invoking the VBA script RelinkAllTables (uses DSN-less ODBC conncetion, which is encoded in VBA)
