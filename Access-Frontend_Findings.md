@@ -1,12 +1,45 @@
 ## Common
 
-### Validation messages are not user frontend
+### Validation messages are not user friendly
 
-* Error messages
+Often/always? quite cryptic and generic messages are displayed from the ODBC connection, e.g. when a constraint violation occurred on MSSQL.
 
 ### Queries
 
-While it might be possible to move some/many of the query to a view definition on MSSQL, others might depend on local Access tables in the frontends. Unclear how these one can be detected.
+Access SQL is a superset of MSSQL in terms of available expressions and function calls. Furthermore also comparable functionality is sometimes/often(?) expressed in different ways (e.g. use of wildcards, Iif statement, Access string concatenation is done with &, in MSSQL with + or the CONCAT function). So Access needs to parse and potentially convert its query statements before handing over to MSSQL. For cases where Access doesn't know how to convert, the whole processing is done in the frontend. If subset of a dataset is required by the frontend and it can't properly 'ask' MSSQL to pre-filter it, then the whole dataset is pulled by the frontend and the filtering is done client-side. For big datasets this introduces a potentially big penalty on execution time. This is one of the major reasons why (maybe against common sense/wisdom), an Access-only environment with an Access backend DB is faster than with a dedicated MSSQL backend: The Access backend/optimizer has more chances to reduce the amount of data transferred from backend to frontend because it stays in its own environment.
+
+Unfortunately it is difficult (impossible?) to automatically detect if the query processing is done in the Access frontend or the MSSQL backend. Among the known limitations where Access is not outsourcing the work are the following situations ()[[https://technet.microsoft.com/en-us/library/bb188204(v=sql.90).aspx]]):
+
+* Outer joins
+* Group by
+* Date functions
+* String concatenation
+* Aggregate expressions like count()
+* Nested named queries where one Access query referes to the result of another Access query
+* Passing row values to VBA functions
+* Queries that use Office Access–specific SQL syntax, such as PIVOT...TRANSFORM
+
+In other words: Don't use query constructs that cause processing to be done by Access on the local computer. The following query operations force the Jet database engine to perform local data processing:
+
+* Join operations between table that are linked to different data source (I.e. a join between a SQL table and a linked Access table)
+* Join operations based on query that uses the DISTINCT keyword, or a query that contains a GROUP BY clause.
+* Outer joins that contain syntax that is not directly supported by the remote database server.
+* The LIKE operator used with Text or Memo fields
+* Multi-level grouping and totaling operations
+* GROUP BY clauses that are based on a query with the DISTINCT keyword, or the GROUP BY clause.
+* Crosstab queries that have more than one aggregate, or that have field, row, or column headings that contain aggregates, or that have an ORDER by clause
+* User-defined functions, or functions that are not supported by the remote server
+* Complex combinations of INNER JOIN, LEFT JOIN, or RIGHT JOIN operations in nested queries.
+
+In some cases 'SQL passthrough queries' can be helpful. They completely bypass the Access parser and execution engine and are directly invoked on MSSQL. In most cases this should provide the highest performance as it is bypassing some layers within the Access stack. But often it requires changes in the query to be MSSQL-compliant (e.g. date calculations). Passthrough queries can not be defined through the Query Designer, they only work with the SQL view. Results of passthrough queries are readonly. Plus passthrough queries don't support input parameters from Access through the UI; they would need to be coded in VBA and then programmatically invoked. Additionally every passthrough query is configured with its own ODBC datasource. When using filebased DSNs or DSN-less connections and a change is required, every passthrough query also needs to be updated (just like with Linked Tables). However the Linked Table manager doesn't include queries, therefore custom VBA code to change these settings is required. Passthrough queries seem to be particular helpful when invoking mass updates via INSERT/UPDATE statements.
+
+Creating views on MSSQL can be another approach. With this the server-side processing can be enforced to reduce the number of recordset processed by client-side Access. However views on MSSQL can not be parametrised and therefore can also not provide performance improvements in every case. Views will appear as normal linked tables in Access and can also only provide the starting point with simple/simpler calculations. However if access to frontend-local tables is required, views can't be used either. Lastly the setup and administration is higher (compared to the current Access-only approach) and views tend to be more 'heavyweight' in terms of setup effort.
+
+So it seems that the best approach is to try and identify the most problematic queries first, e.g. the ones that are called most often, the ones that take most time and/or where the speed of the frontend is most crucial. From there a rewrite of the query/queries to make sure the most 'time expensive' operations to break down a bigger query into  subqueries to help filtering the majority of recordsets in MSSQL. Afterwards have other queries doing the Access-specific things with the already limited dataset. 
+
+Debug with ODBC SQL logging (via sqlout.log)
+[[https://msdn.microsoft.com/en-us/library/bb177636(v=office.12).aspx]]
+[[http://blog.dafran.ca/post/2011/09/20/MSAccess-(2003)-SQL-Trace-(TraceSQLMode).aspx]]
 
 ### Query sorting
 
@@ -15,6 +48,8 @@ The order of records within the queries seem to differ at time. In the SQL stand
 ### Creation of AutoNumber IDs
 
 Within Access AutoNumber IDs are already generated when a new record is about to be created. In Forms and also datasheet tablegrid views these numbers already show up as soon as the data entry is ready to enter data for the new record. With MSSQL IDs are only assigned once the data is saved (via ODBC). 
+
+Todo: Check all place with AddNew code. 
 
 ### ODBC call failed (error 3146): 
 
@@ -48,9 +83,13 @@ For Select, union, crosstab without parameters. Appears to be ok, differences in
 
 In total 60 MB CSV data of query results were compared.
 
-### Adding unregistered HTC counsellor with ID 4444 (which form?)
+### Opening index MDB (index) file for fast seek
+
+Adding unregistered HTC counsellor with ID 4444 (which form?)
 
 DBEngine(0).OpenDatabase(DbPath) - OpenDatabase with LinkedTables leads to runtime error 3024; once in Form_htc_provider_obs and twice in Form_obs_set. Instead of directly open the MDB files to use their index (which doesn't work with Linked Tables), it should be possible to rewrite this to directly use the proper queries.
+
+Import from github project / access / de-frontend / Form...
 
 ### Invalid query art_clinic_obs_drug_set
 

@@ -1,3 +1,9 @@
+## Raw data comparison
+
+Instad of relying on spot checks and most likely incomplete UI tests, as much as possible the whole migration should be tested automatically and as a whole.
+
+The 'raw'  datasets (before and after migration) can be quite easily compared. For this CSV dumps from every table are generated both from the old Access backend DB as well the new MSSQL DB.
+
 ### CSV data dump from Access
 
 1. Open VB Editor of DB
@@ -53,9 +59,11 @@ diff -w obs_access.csv obs_mssql2.csv
 
 E.g. under Windows with [[WinMerge|http://winmerge.org/]] or under *nix with diff. Note that obs-access.csv results in an out-of-memory error of WinMerge.
 
-Expected difference are mainly due to different representations of the value 0 within float datatype.
+Expected differences are mainly due to different representations of the value 0 within float datatype.
 
 ## Table Def overview/comparison
+
+Besides the raw data, also the table structure and its details can be externally verified.
 
 Access:
 
@@ -69,6 +77,8 @@ SQL Server:
 
 ## CSV dump from Queries
 
+Similar to the raw data of every single table, all queries are supposed to still return the same values. Sadly Access doesn't allow to script the invocation of queries with parameters without any user interaction, so for now only param-less (Non-action) queries are included in the scripts.
+
 With Access Backend:
 
 1. Open frontend
@@ -76,7 +86,6 @@ With Access Backend:
 1. Copy all CSV files from Documents to new folder (e.g. csv-export-de-access-queries)
 1. Copy Desktop\File.txt to new folder
 1. Sort all lines for each file. Should be possible with PowerShell, but took forever: gci | ForEach-Object { gc $_.FullName | sort > "$($_.BaseName)" }. Instead under Unix this was much faster: find . -type f -exec sort -o {} {} \;
-
 
 1. Repeat for other frontends
 
@@ -87,3 +96,7 @@ MSSQL Backend:
 Compare results:
 
 1. Use a file diff (e.g. WinMerge under Windows) to search for (relevant) differences
+
+## Conclusion
+
+With the defined migration process and the above comparisons no relevant difference in the data is detected pre- and post-migration.
