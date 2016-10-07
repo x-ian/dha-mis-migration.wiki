@@ -2,28 +2,30 @@
 
 Overview of proposed phases:
 
-1. (4) Prep work
+1. Prep work
     * Setup dev & test environment
 	* Evaluate and choose among available tools
-1. (3) Analysis of front- and backend
-1. (7) Migration
+	* Understanding Frontends and Backend
+1. Analysis of front- and backend
+1. Migration
     * 'Raw data'
     * Structure of tables, Indexes, Constraints
-1. (6) Adaptations of frontends
-1. (5) Missing/additional features/implementations
+1. Adaptations of frontends
+1. Missing/additional features/implementations
     * Security / auditing
     * Access 2016
     * Lookup Column re-implementation
-1. (11) Testing
+	* Offline deployment
+1. Testing
     * Functional test of frontends
     * Performance test
     * Concurrency / scalability tests
     * End-user / acceptance test / sign-off
-1. (3) Going live
+1. Going live
     * Capacity building & 'development process' for DHA
     * Setup of production environment
     * Migration of productive system
-1. (2) Post-migration observations
+1. Post-migration observations
 
 ## Migration of data
 
@@ -83,7 +85,11 @@ Currently Access 2003 is required to run DHA-MIS. However this version is no lon
 
 ### Re-adjustment for Lookup Columns
 
-Lookup Columns are not automatically migrated and Access doesn't document how Lookup Columns work with Linked Tables. However this feature is too convenient to simply loose. Investigations and re-implementations are required to make sure this feature continues to exist.
+Lookup Columns are not automatically migrated and Access/Microsoft doesn't document well how Lookup Columns work with Linked Tables. However this feature is too convenient to simply loose. Investigations and re-implementations are required to make sure this feature continues to exist.
+
+### Offline Deployment
+
+For performance improvements, fewer disturbance with others, demonstration purpose.
 
 ## Testing
 
@@ -109,11 +115,11 @@ Experience and thoughts about improving speed of queries are documented in [[Acc
 
 #### Performance of isolated single user
 
-With the current design of the frontend the performance is slightly slower than with the MSSQL backend. In some/most (?) cases this might not be relevant (e.g. the input mask when defining new concepts takes 3 seconds longer to open), but in other cases this can be significant. And reports that are already now known to run for a longer time  shouldn't take 'forever'.
+With the current design of the frontends the performance is (slightly) slower with the MSSQL backend. In some/most (?) cases this might not be relevant (e.g. the input mask when defining new concepts takes 3 seconds longer to open), but in other cases this can be significant. Additionally reports that are already now known to run for a longer time should not take 'forever' after the migration.
 
 With the walkthrough of the frontends critical performance hiccups need to be document and then addressed.
 
-For all performance tests it is important to differentiate between 'local only' tests where frontend&server are running on the same system and 'network' test where they are separated. The network tests are more important for the end result, yet the performance of the overall network traffic could be slow and unrelated to the current tests.
+For all performance tests it is important to differentiate between 'local only' tests where frontend & server are running on the same system and 'network' test where they are separated. The network tests are more important for the end result, yet introduces another variable to the test as the performance of the overall network traffic could be slow.
 
 Ideally there is a real-time view of the current status of the network, but it already helps if early morning or late in the afternoon the network is known to be less busy.
 

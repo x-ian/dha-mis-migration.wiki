@@ -245,3 +245,13 @@ Unable to document Query 'survival_set_data'. Continue?
 The MS Office Access database engine cannot find the input table or query 'temp_tb_'. Make sure it exists and that its name is spelled correctly.
 Unable to document Query 'tb_data_year_quarter'. Continue?
 
+### Queries
+
+#### art_clinic_obs_odo
+
+change from 
+```ORDER BY art_sched_set.team, [visit_date] + [start_time];```
+to
+```ORDER BY art_sched_set.team, [visit_date], [start_time];```
+
+
