@@ -53,6 +53,29 @@ Outcome:
 * shift-double click to open DB in design mode
 * Access QueryDefinition Types (128 unions, 0 selects, 16 crosstabs, 64 appends, 32 Deletes, 80 Make Tables, 48 Updates)
 
+
+optimization links
+https://msdn.microsoft.com/en-us/library/bb188204(v=sql.90).aspx
+
+- access uses the first alphabetical nonclutered index if no clustered index is available on mssql
+- Using Pass-Through Queries to Optimize Bulk Updates
+When you perform bulk updates to linked data by executing Office Access queries, the rows are modified one at a time. The Office Access database engine executes a separate statement for each row being affected, instead of using more efficient set-based operations that affect many rows at once.
+
+http://download.microsoft.com/download/3/3/A/33A52E96-4EF2-4E10-B0BE-A90E149A5536/Migration_to_Microsoft_SQL_Server_2014_Using_SSMA.pdf
+
+https://msdn.microsoft.com/en-us/library/dd942824(v=office.12).aspx#odc_ac2007_ta_PerformanceTipsToSpeedUpYourAccessDB_LinkedDatabasesAndLinkedTables
+
+local caching
+
+pseudo index in access for linked tables
+    * apparently just to indicate access which 'identify' column to use on linked tables. otherwise they are only readonly. 
+    * apparently no speed impact
+    * should be always a clustered index (the PK in SQL Server), but could be another one if not available (no PK) or not exposed through the ODBC driver (as with oracle): unexpected auto choose of pseudo index
+http://support.microsoft.com/default.aspx?scid=KB;EN-US;207745
+
+no bulk update queries from access
+
+
 ### Resources
 
 * [[https://msdn.microsoft.com/en-us/library/hh313060(v=sql.110).aspx]]

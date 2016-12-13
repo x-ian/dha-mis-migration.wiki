@@ -16,6 +16,7 @@ Overview of proposed phases:
     * Access 2016
     * Lookup Column re-implementation
 	* Offline deployment
+	* Automatic backup / replication 
 1. Testing
     * Functional test of frontends
     * Performance test
@@ -90,6 +91,8 @@ Lookup Columns are not automatically migrated and Access/Microsoft doesn't docum
 ### Offline Deployment
 
 For performance improvements, fewer disturbance with others, demonstration purpose.
+
+### Automatic backup / replication / synchronization
 
 ## Testing
 

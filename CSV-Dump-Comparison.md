@@ -1,6 +1,6 @@
 ## Raw data comparison
 
-Instad of relying on spot checks and most likely incomplete UI tests, as much as possible the whole migration should be tested automatically and as a whole.
+Instead of relying on spot checks and most likely incomplete UI tests, as much as possible the whole migration should be tested automatically and as a whole.
 
 The 'raw'  datasets (before and after migration) can be quite easily compared. For this CSV dumps from every table are generated both from the old Access backend DB as well the new MSSQL DB.
 
