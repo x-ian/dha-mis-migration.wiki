@@ -15,7 +15,7 @@ Unfortunately it is difficult (impossible?) to automatically detect if the query
 * Date functions
 * String concatenation
 * Aggregate expressions like count()
-* Nested named queries where one Access query referes to the result of another Access query
+* Nested named queries where one Access query refers to the result of another Access query
 * Passing row values to VBA functions
 * Queries that use Office Access–specific SQL syntax, such as PIVOT...TRANSFORM
 
