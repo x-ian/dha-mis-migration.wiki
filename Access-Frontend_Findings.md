@@ -68,14 +68,14 @@ More recent Access versions might have a more optimised communication layer betw
 
 Unsure at the same time a new concept_set with new concepts can be created. If yes, it might fail because of different ID generation.
 
-## DE Frontent
+## DE Frontend
 
 6 Local tables (excluding linked tables of backend)
 ~71 queries (35 without params, 36 with)
 21 Forms
 4 Reports
 2 Macros
-~2000 lines of VBA code (use VBA script ExportAllCode to dump every VBA script into external files)
+~2000 lines of code (use VBA script ExportAllCode to dump every VBA script into external files; Alternatively: http://allenbrowne.com/vba-CountLines.html)
 
 ### Comparing results of queries dumps
 
