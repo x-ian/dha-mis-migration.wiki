@@ -60,7 +60,7 @@ MS offers several ODBC drivers to connect to a MSSQL database:
 * SQL Server Native Client 11.0: Used to be the primary ODBC driver back in the days; still comes with SQL Server 2014 installation; but according to [[https://msdn.microsoft.com/library/ms131415.aspx]] no longer supported
 * ODBC Driver 11 for SQL Server: Nowadays the preferred choice of the day [[https://msdn.microsoft.com/library/mt654048.aspx]]. If MSSQL is not installed, it requires an upfront installation of the ODBC driver package on every system to be connected from.
 
-When using the Linked Table manager to link to MSSQL tables for the first time, every tables is prefixed with the schema name (dbo_ is the default).  Tables can be manually renamed to match the current names, but this is a tedious activity. The following VBA script automates this process
+When using the Linked Table manager to link to MSSQL tables for the first time, every tables is prefixed with the schema name (dbo_ is the default). Tables can be manually renamed to match the current names, but this is a tedious activity. The following VBA script automates this process
 
 ```
 Sub CDDB_ChopTableName()
@@ -74,13 +74,13 @@ Sub CDDB_ChopTableName()
 End Sub
 ```
 
-Even more convenient is the script 'RelinkAllTables' which automatically links (and re-links) to all known tables by simply removing (if necessary) and creating even the initial setup of the linked tables in any DB. With this script even the File-based DSN is no longer needed and it can quickly establish the relevant links in any Access DB. (But when using username/password for the ODBC connection they need to be hard-coded in the script.) This approach could also be used to switch between different databases, e.g. for production, development, or testing.
+Even more convenient is the script 'RelinkAllTables' which automatically links (and re-links) to all known tables by simply removing (if necessary) and creating even the initial setup of the linked tables in any DB. With this script  the File-based DSN is no longer needed and it can quickly establish the relevant links in any Access DB. (But when using username/password for the ODBC connection they need to be hard-coded in the script.) This approach could also be used to switch between different databases, e.g. for production, development, or testing.
 
 Linked Tables need to be updated whenever the definition of the underlying tables changes in MSSQL (columns and/or indexes).
 
 ### Keys used in Access-to-MSSQL
 
-"When you create an ODBC-linked table, Office Access looks first for a clustered unique index. Each SQL Server table can only have one clustered index, which determines the order in which the data is physically stored. The clustered index does not have to be the primary key and does not even have to be a unique index (if not, SQL Server adds a value for each row that makes it unique). If all your unique indexes are nonclustered, Office Access uses the one that happens to be listed first alphabetically, which may not be the most efficient choice."
+"When you create an ODBC-linked table, Office Access looks first for a clustered unique index. Each SQL Server table can only have one clustered index, which determines the order in which the data is physically stored. The clustered index does not have to be the primary key and does not even have to be a unique index (if not, SQL Server adds a value for each row that makes it unique). If all the unique indexes are nonclustered, Office Access uses the one that happens to be listed first alphabetically, which may not be the most efficient choice."
 
 "If you have an index that you want Office Access to use for the keyset, it should either be a clustered index or it should have a name that sorts to the top of an alphabetical list. To control the choice of index programmatically or when you don't have control over the index names on SQL Server, there is no Office Access property that you can set in code. However, you can do something that seems like it shouldn't be possible: you can execute a Data Definition Language (DDL) query in Office Access that creates an index on the Office Access link itself, without affecting the linked SQL Server table. If you want to change a link from using one unique index to using another, you first must drop the index being used, because Office Access prevents you from creating a second unique index for a link that already has one assigned." (from [[https://technet.microsoft.com/en-us/library/bb188204(v=sql.90).aspx]])
 
@@ -341,7 +341,7 @@ Datatype Currency:
 
 Unique index violation for combined index uniq on columns with migration assistant (on combined index hdepartment_id_send, hdepartment_id_recv, supply_item_ID, move_date, expiry_date (optional, nullable)). Optional/nullable index field are treated differently between Access and MSSQL. While MSSQL reports a constraint violation from the second and above records with a NULL value, Access allows them. There are 78 violations with each 2 or 3 rows resulting in 169 problematic records.
 
-While not always desirable from the business logic, the current behaviour needs to be preserved (as there are valid cases of multiple relocation of the same drug at the same time). 
+While not always desirable from the business logic, the current behaviour needs to be preserved (as there are valid cases of multiple relocations of the same drug at the same time). 
 
 For the data migration the constraint in Access should be weakened by removing the expiry_date from the combined index. Once the migration finished, manually modify the created constraint to include the expiry_date again with a conditional check. (**Action item:** still to be done)
 
@@ -475,12 +475,20 @@ Due to different locking and concurrency behaviour, some tables (depending on th
 Access can use “time-only datetime fields” where the date part is hidden with an Input mask. Still Access stores a full timestamp including the date part, but defaults the date fraction automatically to '12/30/1899' (default minimum date value in Access?). Validation Rules in Access for these fields do not need to specify this 'default' date fraction and the automatic migration also works, but constraints within MSSQL need to explicitly include this date. Like: (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL))
 Time-only fields are only actively used in table art_clinic_obs for the fields start_time and end_time and defined for table htc_site_obs which doesn't have any records.
 
+### htc_person_obs.pt_passed_last_Q
+
+New field, for old records the entry is NULL, yet the Required constraints is set. Access allows this inconsistency, but MSSQL denies import. Setting all NULL fields to default 9 (blank).
+
+DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
+
 ### Sync errors due to syntax errors
 
 * Incorrect syntax near '>': art_clinic_obs
     * Change validation rule for start time to: (Between #6:30:00 AM# And #6:00:00 PM#) Or Is Null
     * Change validation rule for end time to: (Between #8:30:00 AM# And #11:30:00 PM#) Or Is Null
 * Same issue with htc_site_obs; however **Action Item:** nothing, as table to be removed anyways
+
+TODO: Doesn't seem to work anymore, for any of the date between validations: visit_date, start_time, end_time, car_odo
 
 * Incorrect syntax near the keyword 'like': htc_person 
     * Validation for field email contains the word/function Like. SSMA can't parse this expression.
@@ -496,6 +504,26 @@ and after migration modify constraint on MSSQL to
 ```
 [email] IS NULL OR ([email] LIKE '%_@_%_._%' AND [email] NOT LIKE '%[ ,;]%')
 ```
+
+### Cascading deletes
+
+deactivate 'Delete Related Records' and 'Cascade Update related fields' due to self-referencing/recursive relationship for:
+* art_person.DeDuplicate_ID (from art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A})
+* concept.concept_ID_parent (from concept${797EFA0C-4CD6-4601-B124-310D2D66237C})
+* htc_person.deduplicate_ID (from htc_person${0D7B2B81-B2F1-41D5-A00D-E9F2FAEA4A08})
+ 
+More infos: [[http://dba.stackexchange.com/questions/100493/why-cant-we-have-multiple-cascade-paths]]
+
+ Errors: Introducing FOREIGN KEY constraint 'art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
+Could not create constraint or index. See previous errors.
+Synchronization error: Introducing FOREIGN KEY constraint 'art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
+Could not create constraint or index. See previous errors. On: HIVData6.dbo.[art_person]
+
+### htc_site_obs art_clinic_obs
+
+Validation rule for visit date: (Between #6/1/2004# And Now()) Or Is Null
+
+Now() problematic
 
 ### Unusual data
 

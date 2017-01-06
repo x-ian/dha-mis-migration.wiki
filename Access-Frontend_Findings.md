@@ -75,13 +75,13 @@ Unsure at the same time a new concept_set with new concepts can be created. If y
 21 Forms
 4 Reports
 2 Macros
-~2000 lines of code (use VBA script ExportAllCode to dump every VBA script into external files; Alternatively: http://allenbrowne.com/vba-CountLines.html)
+~2000 lines of code (use VBA script ExportAllCode to dump every VBA script into external files and run a 'wc -l' on them; Alternatively: http://allenbrowne.com/vba-CountLines.html)
 
 ### Comparing results of queries dumps
 
-For Select, union, crosstab without parameters. Appears to be ok, differences in art_drug_stock_tmptbl_formdata, chksum_obs_set_left, chksum_obs_set_left_right, chksum_obs_set_right, obs_set_tmptbl_frmdata occur, but they seem to be related due to change (AutoNumber) values. A (maybe incomplete) manual check didn't reveal differences with significance.
+For Select, union, crosstab without parameters and selected queries where the parameters could be replaced with hardcoded values. Appears to be ok, differences in art_drug_stock_tmptbl_formdata, chksum_obs_set_left, chksum_obs_set_left_right, chksum_obs_set_right, obs_set_tmptbl_frmdata occur, but they seem to be related due to change (AutoNumber) values. A (maybe incomplete) manual check didn't reveal differences with significance.
 
-In total 60 MB CSV data of query results were compared.
+In total 75 MB CSV data of query results were compared.
 
 ### Opening index MDB (index) file for fast seek
 

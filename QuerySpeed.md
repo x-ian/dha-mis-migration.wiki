@@ -5,21 +5,21 @@
 #### obs_set_tmptbl_de_update
 
 * Is used to update (Frontend) local temporary Access tables that collect data points for an already entered cohort report of one facility.
-* Only contains around 1500 rows, but is updated from 15 million obs rows and 400000 obs_dimensions rows.
+* Only contains around 1500 rows, but is updated from 15 million obs and 400000 obs_dimensions.
 * Inner joins 2 local and 2 linked tables (obs, obs_dimensions) together
 * Takes much longer with MSSQL (not measured, but maybe 4x slower); now around 10 seconds
 * SQL Profiler shows, that for one invocation a few 1000 ODBC calls are executed.
 * Assumption (without full confirmation): 
     * Nested inner joins prevent query parser from collecting 1500 joined records from MSSQL first and then invoking the update operation. Instead for every update a new request (maybe more precisely a reposition of the cursor) is invoked on MSSQL.
-	* Or Access doesnt understand that the parameter (art_clinic_obs_v8.ID) to filter out the majority of records () can also be applied to the obs and obs_dimensions join and need to pull the complete result of the join (15 million records) before it can filter the records.
+	* Or Access doesn't understand that the parameter (art_clinic_obs_v8.ID) to filter out the majority of records () can also be applied to the obs and obs_dimensions join and need to pull the complete result of the join (15 million records) before it can filter the records.
 
 Optimization attempts:
 
 1 Passthrough queries not possible due to local tables. Also passthrough queries can not be parameterized (as stupid as this sounds)
 1 Server-side view between obs and obs_dimensions
     * Very fast, but when used within the update query with the local tables a message 'Operation must use an updatable query' appears. Even though the records from the view are only used as a source to update a local table (also stupid, but true)
-1 'Outsouring' of the join between obs and obs_dimensions in a dedicated select query in Access. When used standalone (not within the update query), it is also very fast. However when used in the update query, performance goes back to MSSQL slow speed.
-1. Using above Access query join between obs and obs_dimensions plus the same parameter as the update query  ((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]). This appears to give Access the hint to first properly filter the obs and obs_dimensions join and then use the result for the update operation, hence back to Access-only fast execution time.
+1 'Outsourcing' of the join between obs and obs_dimensions in a dedicated select query in Access. When used standalone (not within the update query), it is also very fast. However when used in the update query, performance goes back to MSSQL slow speed.
+1. Separating the select from update query between obs and obs_dimensions with the same parameter as the update query  ((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]). This appears to give Access the hint to first properly filter the obs and obs_dimensions join and then use the result for the update operation, hence back to Access-only fast execution time.
 
 obs_set_tmptbl_de_update_BASE: 
 ```sql
@@ -28,15 +28,15 @@ FROM obs INNER JOIN obs_dimensions ON obs.obs_dimensions_ID = obs_dimensions.ID
 WHERE (((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
 ```
 
-obs_set_tmptbl_de_update_OPTIMIZED: 
+obs_set_tmptbl_de_update: 
 ```sql
-UPDATE (obs_dimensions INNER JOIN obs_dim_set_tmptbl ON (obs_dimensions.period_report = obs_dim_set_tmptbl.period_report) AND (obs_dimensions.sub_group = obs_dim_set_tmptbl.sub_group)) INNER JOIN (obs INNER JOIN obs_set_tmptbl ON obs.data_element = obs_set_tmptbl.data_element) ON (obs_dim_set_tmptbl.ID = obs_set_tmptbl.obs_dim_set_tmptbl_ID) AND (obs_dimensions.ID = obs.obs_dimensions_ID) SET obs_set_tmptbl.data_value_tmp = obs.data_value
-WHERE (((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
+UPDATE obs_dim_set_tmptbl INNER JOIN (obs_set_tmptbl INNER JOIN obs_set_tmptbl_de_update_BASE ON obs_set_tmptbl.data_element = obs_set_tmptbl_de_update_BASE.data_element) ON (obs_dim_set_tmptbl.ID = obs_set_tmptbl.obs_dim_set_tmptbl_ID) AND (obs_dim_set_tmptbl.sub_group = obs_set_tmptbl_de_update_BASE.sub_group) AND (obs_dim_set_tmptbl.period_report = obs_set_tmptbl_de_update_BASE.period_report) SET obs_set_tmptbl.data_value_tmp = obs.data_value
+WHERE (((obs_set_tmptbl_de_update_BASE.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
 ```
 
 #### art_clinic_obs_drug_stocks
 
-Param-less select query with a simple join, returns ~ 900000 rows. Hard to optimize as all the rows are pulled by the client (Access frontend). A simple change to SQL Passthrough query could (?) slightly improve the performance.
+Param-less select query with a simple join, returns ~ 900000 rows. Hard to optimize as all the rows are pulled by the client (Access frontend). A simple change to SQL Passthrough query can (slightly) improve the performance.
 
 #### data_entry_stats_page3
 
@@ -58,6 +58,8 @@ GROUP BY dbo.obs_dimensions.[User], CAST(dbo.obs_dimensions.TimeStamp AS date), 
 
 Moving this query into a dedicated view (e.g. view_data_entry_stats_page3) and (re-) linking it in Access makes the whole dataset accessible (note that the columns User, EntryDate, year, quarter needs to be specified as unique index columns during linking). Now an Access select query can use this view (Access sees it as an 'ordinary table') and parameters for year ad quarter can be added.
 
+Note: There seems to be a bug in SSMS which leads to an error when using the query desginer with above definition ([[https://connect.microsoft.com/SQLServer/feedback/details/587490/cannot-call-methods-on-date]])
+
 data_entry_stats_page3_OPTIMIZED
 ```sql
 SELECT view_data_entry_stats_page3.User, view_data_entry_stats_page3.EntryDate, view_data_entry_stats_page3.DataElements, view_data_entry_stats_page3.EntryStart, view_data_entry_stats_page3.EntryStop, view_data_entry_stats_page3.Page, view_data_entry_stats_page3.Year, view_data_entry_stats_page3.Quarter
@@ -66,7 +68,7 @@ WHERE (((view_data_entry_stats_page3.Year)=[Enter year]) AND ((view_data_entry_s
 ORDER BY view_data_entry_stats_page3.User DESC;
 ```
 
-Note that times are displayed/formatted differently.
+Note that times are displayed/formatted differently. Might cause troubles in additional UNIONS or reports.
 
 Other attempts (just for documentary purpose):
 1 However MSSQL views are static in the sense that they can not be parameterized. Typically a client queries the view with an additional WHERE clause to filter the results. But in this case the data of the query is not static (or can be filtered by a simple WHERE clause), but changes depending on the aggregate/HAVING function. Hence moving the query to the server doesn't work.
@@ -75,36 +77,15 @@ Other attempts (just for documentary purpose):
 1. Dynamically generate the SQL for the SQL Passthrough query based on the current parameters needed from VBA. Unsure how this would be used in reports or the like 'above'.
 1. Rewrite of logic possible? Is always the previous quarter used for data entry stats? If yes, then maybe the parameters could simply be calculated based on current day.
 
+#### RecordSource of Form art_drug_stocks_supply_item
+
+* 'Inline' SQL, no dedicated query
+* Appears to be 2 or 3 times slower with MSSQL
+* Contains multiple INNER JOINS and one LEFT join
+* 
+
+
 ## Supervision analysis
-
-### Graphical Query Analysis
-
-Query1:
-SELECT MSysObjects.Name AS QueryName, Nz([expression],[name1]) AS Source, MSysQueries.Name2 AS Alias, MSysObjects.Flags, t.Target
-FROM (MSysObjects INNER JOIN MSysQueries ON MSysObjects.Id = MSysQueries.ObjectId) LEFT JOIN (SELECT ObjectId, Name1 AS Target FROM MSysQueries WHERE (Name1 Not Like "ODBC*") AND (Attribute=1))  AS t ON MSysObjects.Id = t.ObjectId
-WHERE ((MSysQueries.Attribute=5)) OR ((MSysQueries.Name1 Like "ODBC*"));
-
-Query2:
-SELECT Query1.QueryName, Query1.Source
-FROM MSysObjects INNER JOIN Query1 ON MSysObjects.Name = Query1.Source
-WHERE ((MSysObjects.type IN (5)));
-
-(pieced together from [[http://stackoverflow.com/questions/25199627/access-list-query-dependencies]] [[http://stackoverflow.com/questions/3994956/meaning-of-msysobjects-values-32758-32757-and-3-microsoft-access]])
-
-CSV Export from Excel
-Replace , mit ->
-Replace ~ mit ''
-Replace + mit _plus
-Append trailing ; at each line
-
-Add 
-digraph G {
-rankdir=LR;
- at beginning and
- }
- at end
- 
-call graphviz with dot -Tpng untitled.txt >o.png
 
 ### Prepare databases
 

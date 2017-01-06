@@ -1,0 +1,28 @@
+digraph G { rankdir=LR;
+__sq_cart_clinic_obs_v8__sq_cart_drug_stocks_supply_item -> art_drug_stocks_tmptbl_formdata;
+chksum_obs_set_left_right -> chksum_obs_set_left;
+__sq_cobs_dim_set__sq_cobs_set_tmptbl_chksum -> chksum_obs_set_left_right;
+chksum_obs_set_left_right -> chksum_obs_set_right;
+chksum_obs_set_left -> chksum_qry_left;
+chk_obs_data_left -> chksum_qry_left;
+obs_set_tmptbl_frmdata -> chksum_qry_right;
+obs_set_frm_data -> chksum_qry_right;
+chksum_obs_set_right -> chksum_qry_right;
+obs_set_tmptbl_app -> chksum_qry_right;
+chk_obs_data_right -> chksum_qry_right;
+concept_set_datset -> concept_set_chksum;
+obs_set_tmptbl_app -> concept_set_ctl_type;
+concept_set_datset -> concept_set_ctl_type;
+data_entry_stats_union_group -> data_entry_stats_union;
+obs_dim_set_tmptbl_app -> obs_dim_set;
+__sq_cpsm_DL_sheet__sq_cpsm_DL_item -> psm_DL_item_frmdata;
+psm_ro_item_set -> map_psm_ro_item_set_ID;
+obs_frm_source -> obs_frm_select;
+chksum_obs_data_valid -> chk_obs_data_left;
+chksum_obs_data_left_right -> chk_obs_data_left;
+chksum_obs_data_left_right -> chk_obs_data_right;
+chksum_obs_data_valid -> chk_obs_data_right;
+obs_frm_source -> concept_set_datset;
+obs_set_frm_data -> obs_data_frm;
+supply_item_set_version_art_drug_stocks -> supply_item_set_version;
+}
