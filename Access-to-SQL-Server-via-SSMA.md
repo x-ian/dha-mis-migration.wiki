@@ -1,4 +1,4 @@
-Process steps to migrate data from DHA-MIS Access backend DB to MSSQL with the help of the SQL Server Migration Assistent for Access.
+Process steps to migrate data from DHA-MIS Access backend DB to MSSQL with the help of the SQL Server Migration Assistant for Access.
 
 ### Prerequisites
 
@@ -15,16 +15,16 @@ DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL
 DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
 ```
 * Change index definition for supply_item.CMS_code according to [[Access-Findings]]
-* Change index definition for psm_relocate according to [[Access-Findings]]
-* Change validation rules for start and end time in art_clinic_obs according to [[Access-Findings]]
-* Change validation rule for email in htc_person temporarily to 'Is Null Or Is Not Null' just for migration purpose
-* Add new PK ID to pop_sex_district_hiv
-* Deactivate cascading updates and deletes for concept.concept_ID_parent, htc_person.deduplicate_ID, art_person.DeDuplicate_ID (according to [[Access-Findings]])
+* Remove index uniq from psm_relocate for now, needs to be adjusted in code (old: Change index definition for psm_relocate according to [[Access-Findings]])
 * Handle validation rule for dates in htc_site_obs and art_clinic_obs 
+* TODO: Outdated cause of above, revalidate: Change validation rules for start and end time in art_clinic_obs according to [[Access-Findings]]
+* Change validation rule for email in htc_person temporarily to 'Is Null Or Is Not Null' just for migration purpose
+* Deactivate cascading updates and deletes for concept.concept_ID_parent, htc_person.deduplicate_ID, art_person.DeDuplicate_ID (according to [[Access-Findings]])
 
 ### SSMA
 
 * Start migration wizard
+* Make sure default project setting for Type mapping of Access dates is changed from datetime2 to datetime
 * Select all tables from Access DB except MSys... and deselect queries
 * Let SSMA create a new SQL Server DB
     * Overwriting an existing instance might be possible, but due to constraint violations it fails. Manually following and deleting the relevant tables in the correct order could work though.
@@ -37,7 +37,7 @@ DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_la
 ```sql
 SELECT
 'ALTER TABLE [' + OBJECT_NAME(t.object_id) + ']
-ADD my_timestamp TIMESTAMP;'
+ADD access_timestamp TIMESTAMP;'
 FROM sys.tables t
 WHERE NOT EXISTS
 (

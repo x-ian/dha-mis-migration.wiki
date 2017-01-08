@@ -349,7 +349,7 @@ For the data migration the constraint in Access should be weakened by removing t
 
 **Action item:** Validate the currently existing duplicates as some/most of them might be actually unwanted records. To identify them, follow these steps:
 
-* Create a query 'psm_relocate_duplicates_1' with this SQL definition:
+* Create a query 'psm_relocate_duplicates1' with this SQL definition:
 
 ```sql
 SELECT min(psm_relocate.id), psm_relocate.supply_item_id, psm_relocate.expiry_date, psm_relocate.move_date, psm_relocate.hdepartment_id_send, psm_relocate.hdepartment_id_recv, Count(*) AS Expr1
@@ -469,6 +469,15 @@ Due to different locking and concurrency behaviour, some tables (depending on th
 * Should not/never be updated manually, e.g. via INSERT/UPDATE statements or (partial) data imports.
 * [[http://stackoverflow.com/a/12943961]]
 * [[https://support.office.com/en-us/article/Move-Access-data-to-a-SQL-Server-database-by-using-the-Upsizing-Wizard-5d74c0df-c8cd-4867-8d07-e6e759d72924?CorrelationId=6463e63a-3477-4526-8b62-5ae4f6c4b788&ui=en-US&rs=en-US&ad=US&ocmsassetID=HA010275537]]
+
+### Datatype Date/Time
+
+Per default project setting the SMAA converts the Access Date/Time into the SQL type datetime2. In MSSQL datetime2 was introduced to be SQL-compliant and increases both precision (below 1/3 second) and time range (for dates below year 1751 or so). However a simple addition of dates with '+' doesn't work anymore (most likely also a Non-Standard-SQL expression). Instead the dateadd function needs to be used. But as it looks the Access SQL parser doesn't (always?) translates 
+
+SMAA - Default Project Settings - Type Mappings - date: Change from datetime2 to datetime.
+
+DoCmd.RunSQL ("delete from art_drug_stocks where art_drug_stocks.expiry_date_min < #01/01/2000#")
+DoCmd.RunSQL ("delete from code_hdepartment where code_hdepartment.service_start < #01/01/1900#")
 
 ### Time-only date fields
 
