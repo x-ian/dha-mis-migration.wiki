@@ -91,6 +91,19 @@ DBEngine(0).OpenDatabase(DbPath) - OpenDatabase with LinkedTables leads to runti
 
 Import from github project / access / de-frontend / Form...
 
+### Page 3 (Inventory count) is empty for new form entry
+
+For existing forms the data for page 3 is loaded together with the historical data, for new forms the page is empty. This is due to the different approach with AutoNumber fields. New numbers in Access are already created when opening a new record, while in MSSQL the number is calculated during the insert activity on the server. Therefore the newly assigned ID is only available after the insert was completed. 
+
+But for the page 3 the VBA code already pre-populates the temporary tables for drug stocks as soon as the Access backends provides an ID. With the MSSQL backend this ID is at this point in time not yet present and therefore leaving the temp drug stocks tables empty.
+
+Adding this fetch to the event AfterInsert of the form art_clinic_obs_v8 makes the data available again:
+```
+Private Sub Form_AfterInsert()
+    Drug_Stocks_Fetch
+End Sub
+```
+
 ### Invalid query art_clinic_obs_drug_set
 
 Underlying table art_clinic_drug_set does not exist. To be removed?
@@ -102,6 +115,8 @@ You must use the dbSeeChanges option with OpenRecordset when accessing a SQL Ser
 Used 20 times in 5 'files' (Form_art_clinic_obs_v8.cls, Form_htc_provider_obs.cls, Form_obs_set.cls, Form_psm_ro_item_set.cls, PubFunctions.bas).
 
 Change OpenRecordset method to include additional 'dbSeeChanges' option (use + if multiple options need to be specified)
+
+### Form_obs_set CommandSave_Click
 
 ### Database Documenter
 

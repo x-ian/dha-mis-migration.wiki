@@ -23,8 +23,12 @@ DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_la
 
 ### SSMA
 
+* Change Default project settings
+    * General - Conversion - Tables
+        * Add timestamp columns: Never
+        * Message when PK includes nullable columns: Error
+    * Change Type mapping of Access dates from datetime2 to datetime
 * Start migration wizard
-* Make sure default project setting for Type mapping of Access dates is changed from datetime2 to datetime
 * Select all tables from Access DB except MSys... and deselect queries
 * Let SSMA create a new SQL Server DB
     * Overwriting an existing instance might be possible, but due to constraint violations it fails. Manually following and deleting the relevant tables in the correct order could work though.

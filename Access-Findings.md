@@ -470,6 +470,53 @@ Due to different locking and concurrency behaviour, some tables (depending on th
 * [[http://stackoverflow.com/a/12943961]]
 * [[https://support.office.com/en-us/article/Move-Access-data-to-a-SQL-Server-database-by-using-the-Upsizing-Wizard-5d74c0df-c8cd-4867-8d07-e6e759d72924?CorrelationId=6463e63a-3477-4526-8b62-5ae4f6c4b788&ui=en-US&rs=en-US&ad=US&ocmsassetID=HA010275537]]
 
+### Validation Rule violations
+
+#### art_clinic_obs: end_time < start_time
+
+46 entries
+
+```sql
+SELECT art_clinic_obs.ID, art_clinic_obs.start_time, art_clinic_obs.end_time
+FROM art_clinic_obs where start_time > end_time;
+```
+
+#### art_cohort_reg_target: implement_date _around_ now()
+
+Validation rule for implement_date: Between Now()-182 And Now()+182) using current date as validation. Leading to more and more validation violations over time.
+
+2000+ violations, Assumption: Ok for now.
+
+```sql
+SELECT art_coh_reg_target.implement_date, art_coh_reg_target.*
+FROM art_coh_reg_target
+WHERE ((Not ((art_coh_reg_target.implement_date) Between Now()-182 And Now()+182)));
+```
+
+#### htc_person: birthdate based on now()
+
+12 violations, Assumption: ok
+
+Between DateAdd("yyyy",-15,Now()) And DateAdd("yyyy",-70,Now())
+
+```sql
+SELECT htc_person.birth_date, htc_person.*
+FROM htc_person
+WHERE ((Not ((htc_person.birth_date) Between DateAdd("yyyy",-15,Now()) And DateAdd("yyyy",-70,Now()))));
+```
+
+#### psm_dist_round: dist_date based on now()
+
+33 violations, Assumption: ok
+
+Between DateAdd("m",-1,Now()) And DateAdd("m",4,Now())
+
+```sql
+SELECT psm_dist_round.dist_date, psm_dist_round.*
+FROM psm_dist_round
+WHERE ((Not ((psm_dist_round.dist_date) Between DateAdd("m",-1,Now()) And DateAdd("m",4,Now()))));
+```
+
 ### Datatype Date/Time
 
 Per default project setting the SMAA converts the Access Date/Time into the SQL type datetime2. In MSSQL datetime2 was introduced to be SQL-compliant and increases both precision (below 1/3 second) and time range (for dates below year 1751 or so). However a simple addition of dates with '+' doesn't work anymore (most likely also a Non-Standard-SQL expression). Instead the dateadd function needs to be used. But as it looks the Access SQL parser doesn't (always?) translates 
@@ -478,6 +525,9 @@ SMAA - Default Project Settings - Type Mappings - date: Change from datetime2 to
 
 DoCmd.RunSQL ("delete from art_drug_stocks where art_drug_stocks.expiry_date_min < #01/01/2000#")
 DoCmd.RunSQL ("delete from code_hdepartment where code_hdepartment.service_start < #01/01/1900#")
+
+[[Section: Working with SQL Server datetime data ranges][https://blogs.msdn.microsoft.com/ssma/2011/03/06/access-to-sql-server-migration-understanding-data-type-conversions/]]
+[[http://stackoverflow.com/questions/31963130/sql-server-migration-assistant-for-access-date-data-type]]
 
 ### Time-only date fields
 
