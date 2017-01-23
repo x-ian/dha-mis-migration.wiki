@@ -118,6 +118,10 @@ Change OpenRecordset method to include additional 'dbSeeChanges' option (use + i
 
 ### Form_obs_set CommandSave_Click
 
+### Form_obs_dim_set.form_section_select_AfterUpdate
+
+Comment requery line to avoid the weird runtime error 2485. Unclear if not invoking this requery has any other negative side effect.
+
 ### Database Documenter
 
 Access Database Documenter generates 820 pages. During the process the following error messages pop up.

@@ -559,7 +559,7 @@ to
 ```
 Is Null Or Is Not Null
 ```
-and after migration modify constraint on MSSQL to
+and after migration modify constraint on MSSQL for email to
 ```
 [email] IS NULL OR ([email] LIKE '%_@_%_._%' AND [email] NOT LIKE '%[ ,;]%')
 ```

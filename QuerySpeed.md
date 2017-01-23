@@ -20,6 +20,14 @@ change number decimal from . to , (for bloody german XLS)
 
 ### Query optimizations
 
+#### concept_app
+
+Imports with .* from concept_live. But local table structure doesn't (and shouldn't!) have SSMA Timestamp. Replace the .* in Query definition with every single column except SSMA.
+
+#### concept_set_app
+
+Similar to concept_app
+
 #### obs_set_tmptbl_de_update
 
 * Is used to update (Frontend) local temporary Access tables that collect data points for an already entered cohort report of one facility.

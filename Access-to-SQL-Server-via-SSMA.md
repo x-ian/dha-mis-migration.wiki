@@ -12,14 +12,16 @@ Process steps to migrate data from DHA-MIS Access backend DB to MSSQL with the h
 DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
 DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
 DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
-DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
+'DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
 ```
 * Change index definition for supply_item.CMS_code according to [[Access-Findings]]
 * Remove index uniq from psm_relocate for now, needs to be adjusted in code (old: Change index definition for psm_relocate according to [[Access-Findings]])
 * Handle validation rule for dates in htc_site_obs and art_clinic_obs 
 * TODO: Outdated cause of above, revalidate: Change validation rules for start and end time in art_clinic_obs according to [[Access-Findings]]
 * Change validation rule for email in htc_person temporarily to 'Is Null Or Is Not Null' just for migration purpose
-* Deactivate cascading updates and deletes for concept.concept_ID_parent, htc_person.deduplicate_ID, art_person.DeDuplicate_ID (according to [[Access-Findings]])
+* Deactivate cascading updates and deletes for concept.concept_ID_parent to concept_1, htc_person.deduplicate_ID to htc_person_1, art_person.DeDuplicate_ID to art_person_1 (according to [[Access-Findings]])
+* Change index definition for htc_prov.ID to required and disable 'allow zero length'
+* htc_person_obs.correct_pt_result values and validation need to be re-checked, 
 
 ### SSMA
 
@@ -27,6 +29,7 @@ DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_la
     * General - Conversion - Tables
         * Add timestamp columns: Never
         * Message when PK includes nullable columns: Error
+    * General - Migration - Dates Correction - Replace unsupported dates: Replace with nearest supported date
     * Change Type mapping of Access dates from datetime2 to datetime
 * Start migration wizard
 * Select all tables from Access DB except MSys... and deselect queries
@@ -62,6 +65,7 @@ ORDER BY 1
 * Select whole result and copy/paste and execute into another new query windows of SSMS
 * Adjust constraint for htc_person.email according to [[Access-Findings]].
 * Adjust constraint for psm_relocate according to [[Access-Findings]].
+* Add validation for dates in art_clinic_obs and htc_site_obs
 
 ### Access
 
