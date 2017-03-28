@@ -12,16 +12,22 @@ Process steps to migrate data from DHA-MIS Access backend DB to MSSQL with the h
 DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
 DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
 DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
-'DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
+DoCmd.RunSQL "UPDATE htc_person_obs SET [correct_pt_result]=6 WHERE [correct_pt_result] IS NULL;"
+' column gone? DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
 ```
 * Change index definition for supply_item.CMS_code according to [[Access-Findings]]
-* Remove index uniq from psm_relocate for now, needs to be adjusted in code (old: Change index definition for psm_relocate according to [[Access-Findings]])
-* Handle validation rule for dates in htc_site_obs and art_clinic_obs 
-* TODO: Outdated cause of above, revalidate: Change validation rules for start and end time in art_clinic_obs according to [[Access-Findings]]
+-* Remove index uniq from psm_relocate for now, needs to be adjusted in code (old: Change index definition for psm_relocate according to [[Access-Findings]])
+- Handle validation rule for dates in htc_site_obs and art_clinic_obs, replace > < with Between for start_time & end_time [[Access-Findings]]
 * Change validation rule for email in htc_person temporarily to 'Is Null Or Is Not Null' just for migration purpose
 * Deactivate cascading updates and deletes for concept.concept_ID_parent to concept_1, htc_person.deduplicate_ID to htc_person_1, art_person.DeDuplicate_ID to art_person_1 (according to [[Access-Findings]])
 * Change index definition for htc_prov.ID to required and disable 'allow zero length'
-* htc_person_obs.correct_pt_result values and validation need to be re-checked, 
+* htc_person_obs.correct_pt_result values and validation need to be re-checked, allowed from 0 to 6 (with 6 for blank), but also NULL and 9 exists
+
+
+Cannot insert duplicate key row in object 'dbo.psm_relocate' with unique index 'psm_relocate$uniq'. The duplicate key value is (760, 2719, 14, Jun 27 2012 12:00AM, <NULL>).
+Cannot insert duplicate key row in object 'dbo.psm_relocate' with unique index 'psm_relocate$uniq'. The duplicate key value is (734, 3089, 42, Jul  8 2014 12:00AM, <NULL>).
+Cannot insert duplicate key row in object 'dbo.psm_relocate' with unique index 'psm_relocate$uniq'. The duplicate key value is (795, 2786, 50, Dec 14 2015 12:00AM, <NULL>).
+Cannot insert duplicate key row in object 'dbo.psm_relocate' with unique index 'psm_relocate$uniq'. The duplicate key value is (782, 3663, 5, Jan 26 2017 12:00AM, <NULL>).
 
 ### SSMA
 
@@ -66,6 +72,7 @@ ORDER BY 1
 * Adjust constraint for htc_person.email according to [[Access-Findings]].
 * Adjust constraint for psm_relocate according to [[Access-Findings]].
 * Add validation for dates in art_clinic_obs and htc_site_obs
+* htc_person email validation Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
 
 ### Access
 

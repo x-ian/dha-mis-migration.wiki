@@ -1,5 +1,9 @@
 ### Technical Migration 
 
+### Version control
+
+[[http://stackoverflow.com/questions/187506/how-do-you-use-version-control-with-access-development]]
+
 ### Performance
 
 Potentially moving 'heavy queries' from Frontends to MSSQL views. But custom VBA code isn't supported in MSSQL. So if the logic can not be rewritten in T-SQL, then the query can't be migrated to MSSQL. ([[https://technet.microsoft.com/en-us/library/bb188204(v=sql.90).aspx]])

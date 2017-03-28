@@ -12,7 +12,7 @@
 
 * Install SqlExpress & SQL Server Management Studio
 * Install Service Pack 2 for SQL Server
-* Install SSMA
+* Install SSMA (might require Access 2010 Database Runtime Engine http://www.explosiveinsight.com/Home/tabid/118/entryid/54/SQL-Server-Migration-Assistant-for-Access-nightmare.aspx, http://stackoverflow.com/questions/31207427/converting-access-database-to-mssql-database-using-microsoft-sql-server-migratio)
 * Run Windows Update
 * Activate TCP/IP protocol via Config Manager
 * Verify that under Server properties SQL Server and Win Auth mode are both activated

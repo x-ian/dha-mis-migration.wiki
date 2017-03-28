@@ -66,6 +66,8 @@ Param-less select query with a simple join, returns ~ 900000 rows. Hard to optim
 
 #### data_entry_stats_page3
 
+To be revalidated: Doesn't appear to be 'significantly too slow' anymore.
+
 Using complex/aggregate functions and complex-ish join with GROUP BY and HAVING clause while using parameters (year and quarter). Access pulls a bigger resultset and applies the functions and aggregation locally. This leads to a lot of data. 12 million rows by the simple join, without any filter and aggregation, 2600 rows for the aggregated resultset being then finally filtered down to the 200 records for one year and quarter.
 
 Solution:

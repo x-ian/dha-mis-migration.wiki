@@ -1,5 +1,14 @@
 ## Common
 
+### Backend DB selector
+
+In Switchboard for Change Backend Button
+Private Sub UpdateLinkedTables_Click()
+    DoCmd.OpenForm "Switchboard Backend Selector"
+End Sub
+
+Copy/paste Form Switchboard Backend Selector from blueprint DB
+
 ### Validation messages are not user friendly
 
 Often/always? quite cryptic and generic messages are displayed from the ODBC connection, e.g. when a constraint violation occurred on MSSQL.
@@ -114,9 +123,11 @@ You must use the dbSeeChanges option with OpenRecordset when accessing a SQL Ser
 
 Used 20 times in 5 'files' (Form_art_clinic_obs_v8.cls, Form_htc_provider_obs.cls, Form_obs_set.cls, Form_psm_ro_item_set.cls, PubFunctions.bas).
 
-Change OpenRecordset method to include additional 'dbSeeChanges' option (use + if multiple options need to be specified)
+Change OpenRecordset method to include additional 'dbSeeChanges' option (use + if multiple options need to be specified, use ', , dbSeechanges' if no type is specified before the options like dbSeeChanges)
 
 ### Form_obs_set CommandSave_Click
+
+### Form_htc_provider_obs htc_prov_id_AfterUpdate
 
 ### Form_obs_dim_set.form_section_select_AfterUpdate
 

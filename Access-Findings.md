@@ -10,6 +10,7 @@ Relevant aspects and findings of the 'raw data' migration from the Access backen
 * Edit data in datasheet view for tables using lookup column convenience (potentially workaround available)
 * Automatic 'Push' for data updates between different Access-only users. In MSSQL an explicit pull/refresh is required if data on the server changed. At least within one Access DB data changes are automatically available to other users. Doesn't appear to be relevant here and unclear if this even works with the current split in frontend and backend DBs.
 * The completely-offline-scenario by simply copying the DB files doesn't work. This could be useful for performance reasons, presentation, testing or dev purposes, but requires a local MSSQL installation and some custom scripting/processes.
+* Relationships Diagram; now mostly the auto-defining of links between tables in Query Wizard which doesn't work anymore
 
 ### Migrate-able
 
