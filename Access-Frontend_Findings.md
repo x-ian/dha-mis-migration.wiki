@@ -1,5 +1,58 @@
 ## Common
 
+### Field properties
+
+Esp Caption, Format, Lookup Columns
+
+First save field properties from DE, then from analyse in ODBC linked table field_properties. Then link in migrated frontends to it and reapply these properties.
+
+
+```sql
+USE [HIVData3]
+GO
+
+/****** Object:  Table [dbo].[field_properties]    Script Date: 4/7/2017 8:55:59 AM ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[field_properties](
+	[ID] [int] IDENTITY(1,1) NOT NULL,
+	[Table] [nvarchar](255) NULL,
+	[Field] [nvarchar](255) NULL,
+	[Caption] [nvarchar](255) NULL,
+	[DecimalPlace] [nvarchar](255) NULL,
+	[Format] [nvarchar](255) NULL,
+	[IMESentenceMode] [nvarchar](255) NULL,
+	[ShowDatePicker] [nvarchar](255) NULL,
+	[TextAlign] [nvarchar](255) NULL,
+	[TextFormat] [nvarchar](255) NULL,
+	[DisplayControl] [nvarchar](255) NULL,
+	[RowSourceType] [nvarchar](255) NULL,
+	[RowSource] [nvarchar](max) NULL,
+	[BoundColumn] [nvarchar](255) NULL,
+	[ColumnCount] [nvarchar](255) NULL,
+	[ColumnHeads] [nvarchar](255) NULL,
+	[ColumnWidths] [nvarchar](255) NULL,
+	[ListRows] [nvarchar](255) NULL,
+	[ListWidth] [nvarchar](255) NULL,
+	[LimitToList] [nvarchar](255) NULL,
+	[AllowMultipleValues] [nvarchar](255) NULL,
+	[AllowValueListEdits] [nvarchar](255) NULL,
+	[ListItemEditForm] [nvarchar](255) NULL,
+	[ShowOnlyRowSource] [nvarchar](255) NULL,
+ CONSTRAINT [PK_field_properties] PRIMARY KEY CLUSTERED 
+(
+	[ID] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+
+GO
+
+```
+
 ### Backend DB selector
 
 In Switchboard for Change Backend Button
@@ -125,8 +178,6 @@ Used 20 times in 5 'files' (Form_art_clinic_obs_v8.cls, Form_htc_provider_obs.cl
 
 Change OpenRecordset method to include additional 'dbSeeChanges' option (use + if multiple options need to be specified, use ', , dbSeechanges' if no type is specified before the options like dbSeeChanges)
 
-### Form_obs_set CommandSave_Click
-
 ### Form_htc_provider_obs htc_prov_id_AfterUpdate
 
 ### Form_obs_dim_set.form_section_select_AfterUpdate
@@ -163,6 +214,8 @@ Unable to document Query 'art_clinic_obs_drug_set'. Continue?
 ### dbSeeChanges
 
 OpenRecordset used 18 times across 9 files (Form_psm_dist_round.cls, Form_psm_relo_item.cls, Form_psm_relo_transact.cls, Form_psm_relo_transact_item_review.cls, Form_psm_relocate.cls, Form_psm_relocate_relo.cls (???), Form_psm_ro_item_set.cls, Module1.bas, PubFunctions.bas).
+
+Use MigrateCodeToMssql to change all (known) occurences
 
 ### Comparing results of queries dumps
 
@@ -279,9 +332,14 @@ Unable to document Query 'tb_data_year_quarter'. Continue?
 
 #### art_clinic_obs_odo
 
+no longer required
+
 change from 
 ```ORDER BY art_sched_set.team, [visit_date] + [start_time];```
 to
 ```ORDER BY art_sched_set.team, [visit_date], [start_time];```
 
+### GetLinkedDBName
+
+No longer required as parking feature won't be used for regular logistics offline usage. Remove 'Non-Q' pathes in Form_psm_relo_transact.Form_Activate and Form_psm_relocate_relo.Form_Load and then Method GetLinkedDBName from PubFunctions
 

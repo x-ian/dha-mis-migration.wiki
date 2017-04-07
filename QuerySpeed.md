@@ -18,6 +18,11 @@ change number decimal from . to , (for bloody german XLS)
 
 ## Data Entry
 
+### Generic table view
+
+Jumping to end of obs table takes long
+
+
 ### Query optimizations
 
 #### concept_app
@@ -117,67 +122,41 @@ Other attempts (just for documentary purpose):
 
 ## Supervision analysis
 
-### Prepare databases
 
-### First results
+### Changes
 
-26 deltas result differences in 394 automatically executable select, crosstab, union queries
+##### psm_relo_site
 
-These queries have been execluded as they either failed after migration or took waaaay too long (OUTDATED LIST, details below):
-art_sched_set_rank
-calc_test
-calc_test_result
-chk_outc
-chk_outc_new
-chk_outc_new_outlier
-chk_surv_reggroup
-pmtct_data
-htc_set_site_district_greater_allq
-chk_surv_reg
-chk_surv_reg_diff
-chk_surv_de_reg
-art_clinic_obs_odo_rank
-chk_surv_de_reg
-report_oi_quart_cum_expos_result_zone
-chk_art_cohort_outcome_prev_now
+e.g. used in comboboxes for ad-hoc relocation
 
-### Preliminary analysis of query differences
+joins between local and linked tables and complex sitename calc 
 
-sorting of query results different
+introduce underlying sql passthrough query _facility_name 
+```
+SELECT code_hdepartment.ID, code_hdepartment.hfacility_id
+, concat([hfacility_name], ' ', [name_healthdept],concept_hservice.concept_name, '), ', concept_district.concept_name) AS SiteName
+, code_hdepartment.hservice
+, IIf(code_hfacility.voided=1 Or code_hdepartment.voided=1,-1,IIf((code_hdepartment.service_end is null),0,1)) AS active
+FROM (concept AS concept_district INNER JOIN code_hfacility ON concept_district.ID = code_hfacility.district) INNER JOIN (code_hdepartment INNER JOIN concept AS concept_hservice ON code_hdepartment.hservice = concept_hservice.ID) ON code_hfacility.ID = code_hdepartment.hfacility_id
+ORDER BY[hfacility_name]
+```
 
-failing queries after migration (ODBC error, query failed if not further specified)
+change psm_relo_site to
+SELECT [_facility_name].ID, [_facility_name].SiteName, [_facility_name].hservice, [_facility_name].active
+FROM _facility_name INNER JOIN psm_relo_site_service_min ON ([_facility_name].hservice = psm_relo_site_service_min.hservice_min) AND ([_facility_name].hfacility_id = psm_relo_site_service_min.hfacility_id)
+ORDER BY [_facility_name].SiteName;
 
-#### Kind of OK
+##### report_art_alive_to
 
-##### psm_DL_item_frmdata
+Between statement of crosstab a problem, replace with >= and <=
 
-differs, due to ssma timestamp?
-
-##### psm_relocate_DN_data
-
-differs only in ssma timestamp
-
-##### psm_relocate_quarter_stopdate
-
-only differs in ssma timestamp
-
-##### psm_relocate_transaction
-
-only differs in ssma timestamp
-
-##### psm_rule_supply_batch
-
-only differs in ssma timestamp
-
-##### code_hfacility_GPS_valid
-
-empty, underlying table code_hfacility_GPS deleted, query obsolete
-
-##### art_staff_person
-
-Minor differences, appears to be ok: 888 as default position (due migration instructions) and column sort (value 1 seems to be changed to 106)
-
-#### Solved
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+TRANSFORM Sum(obs.data_value) AS data_value_sum
+SELECT art_clinic_obs.year_quarter_id
+FROM code_year_quarter, (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID
+WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id] And (art_clinic_obs.year_quarter_id) >= [code_year_quarter].[id]-4) AND ((obs.data_element)=104 Or (obs.data_element)=96))
+GROUP BY art_clinic_obs.year_quarter_id
+PIVOT obs.data_element In (96,104);
 
 ##### art_clinic_obs_outc_site_quart
 
@@ -191,11 +170,11 @@ WHERE (((obs.data_element) In (97,102,103,104)) AND ((art_clinic_obs.year_quarte
 ##### report_tb_ks_oc_cm_quart
 
 between condition, rewrite to
+
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 TRANSFORM Sum(obs.data_value) AS data_value
 SELECT 1 AS [section], art_clinic_obs.year_quarter_id
-FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id
-WHERE (((obs.data_element) In (94,175,176,178,179,434,435,1034,1037,1036,1039)) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[ID]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[ID]-3))
+FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id WHERE (((obs.data_element) In (94,175,176,178,179,434,435,1034,1037,1036,1039)) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[ID]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[ID]-3))
 GROUP BY 1, art_clinic_obs.year_quarter_id
 ORDER BY art_clinic_obs.year_quarter_id
 PIVOT obs.data_element In (94,175,176,178,179,434,435,1034,1036,1037,1039);
@@ -204,13 +183,17 @@ PIVOT obs.data_element In (94,175,176,178,179,434,435,1034,1036,1037,1039);
 
 Problem: select count(*) in field list of SELECT
 
-Replace both (DateAdd("h"... occurrences with (DateAdd("HH"... and switch to SQL Passthrough query
+Replace both (DateAdd("h"... occurrences with (DateAdd("HH"... and switch to SQL Passthrough query. Make sure to save ODBC connection under Properties.
+
+TODO: Column headers and value lookups for art_sched_set_rank.hdepartment_id, art_sched_set_rank.year_quarter_ID
 
 SELECT art_sched_set_rank.hdepartment_id, art_sched_set_rank.year_quarter_ID, art_sched_set_rank.team, art_sched_set_rank.sched_date, art_sched_set_rank.sched_seq, 1+(SELECT count(*) FROM art_sched_set WHERE art_sched_set.year_quarter_ID = art_sched_set_rank.year_quarter_ID AND art_sched_set.team = art_sched_set_rank.team AND (DateAdd("HH",art_sched_set.sched_seq, art_sched_set.sched_date)) < (DateAdd("HH",art_sched_set_rank.sched_seq, art_sched_set_rank.sched_date))) AS rank
 FROM art_sched_set AS art_sched_set_rank
 ORDER BY art_sched_set_rank.year_quarter_ID, art_sched_set_rank.team, art_sched_set_rank.sched_date, art_sched_set_rank.sched_seq;
 
 ##### art_reg_quart_pub_priv
+
+Seems to work now - although unclear why
 
 Problem: Between condition of art_clinic_obs.year_quarter_id doesn't work with MSSQL, rewrite query to:
 
@@ -223,6 +206,8 @@ GROUP BY art_clinic_obs.year_quarter_id, obs_dimensions.period_report
 PIVOT [concept_name] & " sites ART registrations" In ("Public sites ART registrations","Private sites ART registrations");
 
 ##### art_staff_obs_yq4
+
+Seems to work now - unclear why
 
 WHERE condition: ((art_clinic_obs.year_quarter_id) Between [code_year_quarter].[ID] And [code_year_quarter].[ID]-3) AND
 
@@ -255,25 +240,15 @@ SELECT art_clinic_obs.year_quarter_ID-code_year_quarter.ID AS year_quarter_id_di
 FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id
 WHERE (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[id]-9) AND ((obs.data_element)=57 Or (obs.data_element)=66) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398));
 
-#### To be addressed
-
-##### art_quart_reg_prev_now
-
-ODBC fail
-
 ##### art_reg_cum_now_calc
 
 ODBC fail
 
-##### art_reg_cum_now_valid
-
-ODBC fail
-
-##### art_reg_cum_prev_valid
-
-ODBC fail
+seems to work now
 
 ##### art_sched_report
+
+Seems to work now.
 
 Multiple queries with at least one outer join. the problematic is link is between art_sched_date and code_hdepartment_tb_bmu which itself is a query containing code_hdepartment and code_hfacility. SQL generated by for MSSQL is invalid (Msg 4104 The multi-part identifier ... could not be bound). Discovered by using SQL Profiler to check which SQL statement was send to MSSQL and manually running it in SSMS.
 
@@ -295,6 +270,8 @@ ORDER BY art_sched_date.team, art_sched_date.sched_date, art_sched_date.sched_se
 ```
 
 ##### code_hdepartment_spokehub
+
+seems to work right now
 
 missing, ODBC fail: Msg 1011, Level 16, State 1, Line 1
 The correlation name 'concept_district' is specified multiple times in a FROM clause.
@@ -336,31 +313,13 @@ SELECT code_hdepartment_hub.hdepartment_hub_id, code_hdepartment_spoke.site_name
 FROM dbo_view_code_hdepartment_hub_spoke AS code_hdepartment_spoke LEFT JOIN dbo_view_code_hdepartment_hub_spoke AS code_hdepartment_hub ON code_hdepartment_spoke.hdepartment_hub_id = code_hdepartment_hub.hdepartment_ID;
 ```
 
-##### report_site_data
-
-ODBC error. Big query; joins 10 tables and queries together.
-
-Msg 1011, Level 16, State 1, Line 1
-The correlation name 'concept_district' is specified multiple times in a FROM clause.
-
-The generated SQL uses the same aliases multiple times (unsure why). Renaming the alias for concept_district and concept_zone and prepend each time e.g. _2 solves the problem.
-
-Full query definition:
-```sql
-TRANSFORM Sum(obs.data_value) AS SumOfdata_value
-SELECT concept_region.concept_ID_parent AS Nation
-FROM ((concept AS concept_district2 INNER JOIN concept AS concept_zone2 ON concept_district2.concept_ID_parent = concept_zone2.ID) INNER JOIN concept AS concept_region ON concept_zone2.concept_ID_parent = concept_region.ID) INNER JOIN (code_hfacility INNER JOIN (code_hdepartment INNER JOIN (concept AS concept_data_element INNER JOIN (((report_select_obs_dimensions_ID INNER JOIN art_clinic_obs ON report_select_obs_dimensions_ID.art_clinic_obs_id = art_clinic_obs.ID) INNER JOIN obs ON report_select_obs_dimensions_ID.obs_dimensions_ID = obs.obs_dimensions_ID) INNER JOIN report_levels ON obs.data_element = report_levels.data_element) ON concept_data_element.ID = obs.data_element) ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON concept_district2.ID = code_hfacility.district
-GROUP BY concept_region.concept_ID_parent
-PIVOT concept_data_element.concept_name In ("Males tested","Females non-pregnant","Females pregnant","Children below 12 mths (Age group A)","Children 12 mths - 14 yrs (Age group B)","Young adults 15-24 years (Age group C)","Older adults 25+ yrs (Age group D)","PITC","Family Referral Slip (FRS)","Other (VCT, etc.) HTC access","Never tested before","Last negative","Last positive","Last exposed infant","Last inconclusive","Counseled with partner / partner present","Counseled alone / Partner not present","Single test negative","Single test positive","Test 1&2 negative","Test 1&2 positive","Test 1&2 discordant","New negative","New positive","New exposed infants","New inconclusive","Confirmatory positive","Confirmatory inconclusive");
-```
-
-### Strikingly slower queries
-
 #### art_staff_rank
 
-Aggregate count for ranking is expensive. Moving the query as it is to a MSSQL view solves this.
+Aggregate count for ranking is expensive. Making a SQL passthrough query or moving the query as it is to a MSSQL view solves this.
 
-MSSQL view view_art_staff_rank:
+Simply change Access query to SQL PAssthrough query and make sure, the ODBC connection is stored under Query Properties.
+
+Alternatively: As dedicated MSSQL view view_art_staff_rank:
 ```sql
 SELECT        hdepartment_id, art_person_id,
                              (SELECT        COUNT(*) AS Expr1
@@ -378,6 +337,47 @@ WHERE (((code_hfacility.Voided)=False) AND ((code_hdepartment.Voided)=False) AND
 GROUP BY code_hfacility.district, code_hdepartment_name.Site, code_hfacility.hfactype, code_hdepartment.hauthority, code_hdepartment.hsector, code_hfacility.gps_x, code_hfacility.gps_y, code_hdepartment.service_start
 PIVOT [rank]+1 In (1,2,3,4,5);
 ```
+
+#### To be addressed
+
+##### art_quart_reg_prev_now
+
+ODBC fail
+
+many The multi-part identifier "MS1.period_report" could not be bound. discovered with ODBC Tracing
+
+##### art_reg_cum_now_valid
+
+ODBC fail
+
+no ODBC fail anymore, but very slow
+
+##### art_reg_cum_prev_valid
+
+ODBC fail
+
+no ODBC fail anymore, but very slow
+
+##### report_site_data
+
+now seems to run, but very slow
+
+ODBC error. Big query; joins 10 tables and queries together.
+
+Msg 1011, Level 16, State 1, Line 1
+The correlation name 'concept_district' is specified multiple times in a FROM clause.
+
+The generated SQL uses the same aliases multiple times (unsure why). Renaming the alias for concept_district and concept_zone and prepend each time e.g. _2 solves the problem.
+
+Full query definition:
+```sql
+TRANSFORM Sum(obs.data_value) AS SumOfdata_value
+SELECT concept_region.concept_ID_parent AS Nation
+FROM ((concept AS concept_district2 INNER JOIN concept AS concept_zone2 ON concept_district2.concept_ID_parent = concept_zone2.ID) INNER JOIN concept AS concept_region ON concept_zone2.concept_ID_parent = concept_region.ID) INNER JOIN (code_hfacility INNER JOIN (code_hdepartment INNER JOIN (concept AS concept_data_element INNER JOIN (((report_select_obs_dimensions_ID INNER JOIN art_clinic_obs ON report_select_obs_dimensions_ID.art_clinic_obs_id = art_clinic_obs.ID) INNER JOIN obs ON report_select_obs_dimensions_ID.obs_dimensions_ID = obs.obs_dimensions_ID) INNER JOIN report_levels ON obs.data_element = report_levels.data_element) ON concept_data_element.ID = obs.data_element) ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON concept_district2.ID = code_hfacility.district
+GROUP BY concept_region.concept_ID_parent
+PIVOT concept_data_element.concept_name In ("Males tested","Females non-pregnant","Females pregnant","Children below 12 mths (Age group A)","Children 12 mths - 14 yrs (Age group B)","Young adults 15-24 years (Age group C)","Older adults 25+ yrs (Age group D)","PITC","Family Referral Slip (FRS)","Other (VCT, etc.) HTC access","Never tested before","Last negative","Last positive","Last exposed infant","Last inconclusive","Counseled with partner / partner present","Counseled alone / Partner not present","Single test negative","Single test positive","Test 1&2 negative","Test 1&2 positive","Test 1&2 discordant","New negative","New positive","New exposed infants","New inconclusive","Confirmatory positive","Confirmatory inconclusive");
+```
+
 ### Obsolete queries
 
 Queries that either didn't work at all or run much slower, but aren't needed anyways.
@@ -386,14 +386,14 @@ Queries that either didn't work at all or run much slower, but aren't needed any
 * calc_test_result
 * pmtct_data
 
-#### Unclear queries
+### Unclear queries
 
 chk_outc
 chk_outc_new
 chk_outc_new_outlier
 
 
-#### Queries excluded from perf test because of slowness
+#### Slow or too slow queries 
 
 chk_art_cohort_outcome_prev_now
 chk_surv_de_reg
@@ -402,9 +402,6 @@ chk_surv_reggroup
 chk_surv_reg_diff
 htc_set_site_district_greater_allq
 report_oi_quart_cum_expos_result_zone
-
-#### 20+ seconds queries while Access-only appears much faster
-
 art_drug_stock_consum_year_quarter
 report_pmtct_trend_union
 report_pmtct_trend
@@ -415,3 +412,10 @@ supply_item_ART_levels_agg
 art_clinic_obs_certif_sched
 complete_join_report_drug_stocks
 art_cum_to_death
+
+
+### Reports
+
+#### report_tb_ks_oc_cm
+
+fails with ODBC error
