@@ -125,6 +125,44 @@ Other attempts (just for documentary purpose):
 
 ### Changes
 
+##### psm_site_stock_consumpt_allARV
+
+* used in psm_site_stock_consumpt_adjust_allARV
+* very slow, but this subquery often (always?) doesn't even run with old Access frontend
+* Aggregate functions with art_drug_stocks are problematic
+
+Solution: extract sub-query without art_drug_stocks and join this new query to art_drug_Stocks. Afterwards ensure/verify that psm_site_stock_consumpt_adjust_allARV uses this new query.
+
+SQL for psm_site_stock_consumpt_allARV_base
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT art_clinic_obs.year_quarter_id, code_hfacility.district, art_clinic_obs.ID AS art_clinic_obs_ID, art_clinic_obs.hdepartment_id, map_regimen_supply.supply_item_ID, obs.data_value, map_regimen_supply_rule.unit_month, art_clinic_obs.visit_date AS stock_date
+FROM (concept AS concept_1 INNER JOIN supply_item ON concept_1.ID = supply_item.item) INNER JOIN (code_hfacility INNER JOIN (code_hdepartment INNER JOIN ((code_year_quarter INNER JOIN art_clinic_obs ON code_year_quarter.ID = art_clinic_obs.year_quarter_id) INNER JOIN (map_regimen_supply INNER JOIN (obs_dimensions INNER JOIN (obs INNER JOIN map_regimen_supply_rule ON obs.data_element = map_regimen_supply_rule.patient_regimen) ON (obs_dimensions.period_report = map_regimen_supply_rule.period_report) AND (obs_dimensions.ID = obs.obs_dimensions_ID)) ON map_regimen_supply.ID = map_regimen_supply_rule.map_regimen_supply_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON supply_item.ID = map_regimen_supply.supply_item_ID
+WHERE (((map_regimen_supply_rule.default_rule)=True) AND ((obs_dimensions.sub_group)=398 Or (obs_dimensions.sub_group)=948 Or (obs_dimensions.sub_group)=949) AND ((concept_1.concept_ID_parent)=34) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]));
+```
+
+psm_site_stock_consumpt_allARV
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT psm_site_stock_consumpt_allARV_2.year_quarter_id, psm_site_stock_consumpt_allARV_2.district, psm_site_stock_consumpt_allARV_2.art_clinic_obs_ID, psm_site_stock_consumpt_allARV_2.hdepartment_id, art_drug_stocks.supply_item_ID, Sum(-Int(-[unit_month]*[data_value])) AS units_consum_month, psm_site_stock_consumpt_allARV_2.stock_date, First(art_drug_stocks.units_instock) AS units_SOH, art_drug_stocks.expiry_date_min, First(art_drug_stocks.units_exp6m) AS units_SOH_exp6m
+FROM psm_site_stock_consumpt_allARV_2 INNER JOIN art_drug_stocks ON (psm_site_stock_consumpt_allARV_2.art_clinic_obs_ID = art_drug_stocks.art_clinic_obs_id) AND (psm_site_stock_consumpt_allARV_2.supply_item_ID = art_drug_stocks.supply_item_ID)
+GROUP BY psm_site_stock_consumpt_allARV_2.year_quarter_id, psm_site_stock_consumpt_allARV_2.district, psm_site_stock_consumpt_allARV_2.art_clinic_obs_ID, psm_site_stock_consumpt_allARV_2.hdepartment_id, art_drug_stocks.supply_item_ID, psm_site_stock_consumpt_allARV_2.stock_date, art_drug_stocks.expiry_date_min;
+```
+
+Field properties
+* Caption art_clinic_obs_id: Form ID
+* Caption supply_item_id: Product
+* units_consum_monthly: Format #,##0 , Caption Monthly consumption
+* units_SOH: units_instock: Format #,##0, Decimal Places 0, Caption SOH
+* units_SOH_exp6m: units_exp6m: Format #,##0, Decimal Places 0, Caption SOH_exp6m
+
+psm_site_stock_consumpt_adjust_allARV
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT psm_site_stock_consumpt_allARV_3.*, psm_relocate_adjust_rep_allARV.adjust_units_net, psm_relocate_adjust_rep_allARV.[Ad-hoc allocation from warehouse], psm_relocate_adjust_rep_allARV.Disposal, psm_relocate_adjust_rep_allARV.[Relocation between sites], psm_relocate_adjust_rep_allARV.[Scheduled distribution from warehouse], Nz([units_SOH],0)+Nz([adjust_units_net],0) AS net_balance, IIf(Nz([units_consum_month],0)>0,([net_balance]/[units_consum_month]),0) AS MoS
+FROM psm_site_stock_consumpt_allARV_3 LEFT JOIN psm_relocate_adjust_rep_allARV ON (psm_site_stock_consumpt_allARV_3.art_clinic_obs_ID = psm_relocate_adjust_rep_allARV.art_clinic_obs_id) AND (psm_site_stock_consumpt_allARV_3.supply_item_ID = psm_relocate_adjust_rep_allARV.supply_item_id);
+```
+
 ##### psm_relo_site
 
 e.g. used in comboboxes for ad-hoc relocation
@@ -157,6 +195,19 @@ FROM code_year_quarter, (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_
 WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id] And (art_clinic_obs.year_quarter_id) >= [code_year_quarter].[id]-4) AND ((obs.data_element)=104 Or (obs.data_element)=96))
 GROUP BY art_clinic_obs.year_quarter_id
 PIVOT obs.data_element In (96,104);
+
+##### report_art_live_14
+
+* Replace Between function with <= and >=
+* MS Access - Scaling of decimal value resulted in data truncation. Error 3759; add a Cdbl (ConvertDouble)
+
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT art_clinic_obs.year_quarter_id, [year_quarter_id]-1 AS year_quarter_prev, Sum(obs.data_value) AS alive_regimen_paed, 1/(-0.0049*(CDbl(art_clinic_obs.year_quarter_id)-37)+0.7053) AS age_0_14_factor, Sum(obs.data_value/(-0.0049*(art_clinic_obs.year_quarter_id-37)+0.7053)) AS age_0_14_raw
+FROM code_year_quarter, (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) INNER JOIN (concept INNER JOIN obs ON concept.ID = obs.data_element) ON obs_dimensions.ID = obs.obs_dimensions_ID
+WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((concept.concept_ID_parent)=743 Or (concept.concept_ID_parent)=745) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id] And art_clinic_obs.year_quarter_id >= [code_year_quarter].[id]-3))
+GROUP BY art_clinic_obs.year_quarter_id, 1/(-0.0049*(art_clinic_obs.year_quarter_id-37)+0.7053);
+```
 
 ##### art_clinic_obs_outc_site_quart
 
@@ -193,21 +244,17 @@ ORDER BY art_sched_set_rank.year_quarter_ID, art_sched_set_rank.team, art_sched_
 
 ##### art_reg_quart_pub_priv
 
-Seems to work now - although unclear why
-
 Problem: Between condition of art_clinic_obs.year_quarter_id doesn't work with MSSQL, rewrite query to:
 
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 TRANSFORM Sum(obs.data_value) AS SumOfdata_value
 SELECT art_clinic_obs.year_quarter_id, obs_dimensions.period_report, Sum(obs.data_value) AS [Total ART registrations]
-FROM code_year_quarter, ((concept AS concept_hsector INNER JOIN code_hdepartment ON concept_hsector.ID = code_hdepartment.hsector) INNER JOIN art_clinic_obs ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) INNER JOIN (obs_dimensions INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id
-WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[ID]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[ID]-3) AND ((obs_dimensions.period_report)=394 Or (obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398) AND ((obs.data_element)=5))
+FROM code_year_quarter, ((concept AS concept_hsector INNER JOIN code_hdepartment ON concept_hsector.ID = code_hdepartment.hsector) INNER JOIN (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID
+WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[ID] AND art_clinic_obs.year_quarter_id >= [code_year_quarter].[ID]-3)) AND ((obs_dimensions.period_report)=394 Or (obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398) AND ((obs.data_element)=5))
 GROUP BY art_clinic_obs.year_quarter_id, obs_dimensions.period_report
 PIVOT [concept_name] & " sites ART registrations" In ("Public sites ART registrations","Private sites ART registrations");
 
 ##### art_staff_obs_yq4
-
-Seems to work now - unclear why
 
 WHERE condition: ((art_clinic_obs.year_quarter_id) Between [code_year_quarter].[ID] And [code_year_quarter].[ID]-3) AND
 
@@ -240,38 +287,15 @@ SELECT art_clinic_obs.year_quarter_ID-code_year_quarter.ID AS year_quarter_id_di
 FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id
 WHERE (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[id]-9) AND ((obs.data_element)=57 Or (obs.data_element)=66) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398));
 
-##### art_reg_cum_now_calc
-
-ODBC fail
-
-seems to work now
-
 ##### art_sched_report
-
-Seems to work now.
 
 Multiple queries with at least one outer join. the problematic is link is between art_sched_date and code_hdepartment_tb_bmu which itself is a query containing code_hdepartment and code_hfacility. SQL generated by for MSSQL is invalid (Msg 4104 The multi-part identifier ... could not be bound). Discovered by using SQL Profiler to check which SQL statement was send to MSSQL and manually running it in SSMS.
 
-Solution: Convert code_hdepartment_tb_bmu to a MSSQL view and use this in art_sched_report.
-
-MSSQL view view_code_hdepartment_tb_bmu:
-```sql
-SELECT        dbo.code_hfacility.hfacility_name, dbo.code_hdepartment.ID AS hdepartment_ID, dbo.code_hdepartment.hfacility_id
-FROM            dbo.code_hfacility INNER JOIN
-                         dbo.code_hdepartment ON dbo.code_hfacility.ID = dbo.code_hdepartment.hfacility_id
-WHERE        (dbo.code_hdepartment.hservice = 299) AND (dbo.code_hdepartment.Voided = 0) AND (dbo.code_hfacility.Voided = 0)
-```
-
-Rewritten Access query art_sched_report
-```sql
-SELECT art_sched_date.*, art_sched_day_site.art_accom_ID
-FROM (art_sched_date LEFT JOIN art_sched_day_site ON art_sched_date.hdepartment_id = art_sched_day_site.hdepartment_id) LEFT JOIN dbo_view_code_hdepartment_tb_bmu ON art_sched_date.hfacility_id = dbo_view_code_hdepartment_tb_bmu.hfacility_id
-ORDER BY art_sched_date.team, art_sched_date.sched_date, art_sched_date.sched_seq;
-```
+Solution: Make code_hdepartment_tb_bmu a SQL passthrough query.
 
 ##### code_hdepartment_spokehub
 
-seems to work right now
+Query no longer used; did not optimize
 
 missing, ODBC fail: Msg 1011, Level 16, State 1, Line 1
 The correlation name 'concept_district' is specified multiple times in a FROM clause.
@@ -313,7 +337,7 @@ SELECT code_hdepartment_hub.hdepartment_hub_id, code_hdepartment_spoke.site_name
 FROM dbo_view_code_hdepartment_hub_spoke AS code_hdepartment_spoke LEFT JOIN dbo_view_code_hdepartment_hub_spoke AS code_hdepartment_hub ON code_hdepartment_spoke.hdepartment_hub_id = code_hdepartment_hub.hdepartment_ID;
 ```
 
-#### art_staff_rank
+##### art_staff_rank
 
 Aggregate count for ranking is expensive. Making a SQL passthrough query or moving the query as it is to a MSSQL view solves this.
 
@@ -338,13 +362,317 @@ GROUP BY code_hfacility.district, code_hdepartment_name.Site, code_hfacility.hfa
 PIVOT [rank]+1 In (1,2,3,4,5);
 ```
 
+##### report_site_data
+
+dynamic query, built with code from Form_report_qrybuild.rep_select_qry_Click
+
+Show data works, export failed with ODBC error:
+Msg 1011, Level 16, State 1, Line 1
+The correlation name 'concept_district' is specified multiple times in a FROM clause.
+
+The generated SQL uses the same aliases multiple times (unsure why). Renaming the alias for concept_district and concept_zone to e.g. cd and cz solves the problem.
+
+Sometimes Report invocation failed with 'Missing property'. In that case the query report_site_data couldn't be opened in design view anymore. Deleting the whole query and create an empty one solved this (this SQL query is generated on the fly anyways).
+
+Rewritten method rep_select_qry_Click:
+```
+Private Sub rep_select_qry_Click()
+   
+   Dim Dbs As Database
+   Dim QryNew As QueryDef, QryPivot As QueryDef
+   Dim CriteriaGeo As String, CriteriaQtr As String, CriteriaPer As String, CriteriaSubgp As String
+   Dim CriteriaGeoTxt As String, CriteriaQtrTxt As String, CriteriaPerTxt As String, CriteriaSubgpTxt As String
+   Dim StrSQL As String, StrSQLPivot As String, StrRightSQL As String
+   Dim WhereStr As String
+   Dim PivotTransformStr, PivotSelectStr, PivotGroupStr, PivotGroupQtr As String
+   Dim PivotGroupSubgp, PivotGroupPer, PivotGroupGeo, PivotGroupCriteria, PivotFromStr, PivotPivotStr, PivotInStr As String
+   Dim CtlGeo As Control, CtlQtr As Control, CtlPer As Control, CtlSubgp As Control
+   Dim Itm As Variant
+
+' Build a list of the area selections.
+Set CtlGeo = Me![select_geolist]
+
+For Each Itm In CtlGeo.ItemsSelected
+    If Len(CriteriaGeo) = 0 Then
+        CriteriaGeo = CtlGeo.ItemData(Itm)
+        CriteriaGeoTxt = CtlGeo.Column(1, Itm)
+    Else
+        CriteriaGeo = CriteriaGeo & "," & CtlGeo.ItemData(Itm)
+        CriteriaGeoTxt = CriteriaGeoTxt & ", " & CtlGeo.Column(1, Itm)
+    End If
+Next Itm
+
+If Len(CriteriaGeo) = 0 Then
+    Itm = MsgBox("Select one or more areas from the list", 0, "Select Areas")
+    Exit Sub
+Else
+    Me!geo_txt = CriteriaGeoTxt
+End If
+   
+' Build a list of the year_quarter selections.
+Set CtlQtr = Me![select_year_quarter]
+
+For Each Itm In CtlQtr.ItemsSelected
+    If Len(CriteriaQtr) = 0 Then
+        CriteriaQtr = CtlQtr.ItemData(Itm)
+        CriteriaQtrTxt = CtlQtr.Column(1, Itm)
+    Else
+        CriteriaQtr = CriteriaQtr & "," & CtlQtr.ItemData(Itm)
+        CriteriaQtrTxt = CriteriaQtrTxt & ", " & CtlQtr.Column(1, Itm)
+    End If
+Next Itm
+
+If Len(CriteriaQtr) = 0 Then
+    Itm = MsgBox("Select one or more quarters from the list", 0, "Select Year and Quarter")
+    Exit Sub
+Else
+    Me!qtr_txt = CriteriaQtrTxt
+End If
+
+' Build a list of the period selections.
+Set CtlPer = Me![select_period]
+
+For Each Itm In CtlPer.ItemsSelected
+    If Len(CriteriaPer) = 0 Then
+        CriteriaPer = CtlPer.ItemData(Itm)
+        CriteriaPerTxt = CtlPer.Column(1, Itm)
+    Else
+        CriteriaPer = CriteriaPer & "," & CtlPer.ItemData(Itm)
+        CriteriaPerTxt = CriteriaPerTxt & ", " & CtlPer.Column(1, Itm)
+    End If
+Next Itm
+
+If Len(CriteriaPer) = 0 Then
+    Itm = MsgBox("Select one or more periods from the list", 0, "Select Registration Period")
+    Exit Sub
+Else
+    Me!per_txt = CriteriaPerTxt
+End If
+
+' Build a list of the subgroup selections.
+Set CtlSubgp = Me![select_subgroup]
+
+For Each Itm In CtlSubgp.ItemsSelected
+    If Len(CriteriaSubgp) = 0 Then
+        CriteriaSubgp = CtlSubgp.ItemData(Itm)
+        CriteriaSubgpTxt = CtlSubgp.Column(1, Itm)
+    Else
+        CriteriaSubgp = CriteriaSubgp & "," & CtlSubgp.ItemData(Itm)
+        CriteriaSubgpTxt = CriteriaSubgpTxt & ", " & CtlSubgp.Column(1, Itm)
+    End If
+Next Itm
+
+If Len(CriteriaSubgp) = 0 Then
+    Itm = MsgBox("Select one or more sub groups from the list", 0, "Select Sub Groups")
+    Exit Sub
+Else
+    Me!subgp_txt = CriteriaSubgpTxt
+End If
+
+'Concatenate the WHERE statement used in the QUERYDEF
+
+   WhereStr = " WHERE (((report_select_obs_dimensions.[" & Me!select_geolevel & "]) In (" & CriteriaGeo & _
+   ")) AND ((report_select_obs_dimensions.year_quarter_id) In (" & CriteriaQtr & _
+   ")) AND ((report_select_obs_dimensions.period_report) In (" & CriteriaPer & _
+   ")) AND ((report_select_obs_dimensions.sub_group) In (" & CriteriaSubgp & ")));"
+   
+
+    Set Dbs = CurrentDb()
+    Set QryNew = Dbs.QueryDefs("report_select_obs_dimensions_ID")
+    QryNew.sql = "SELECT art_clinic_obs_id, obs_dimensions_ID, period_report, sub_group " & _
+                 "FROM report_select_obs_dimensions" & WhereStr
+   
+'Set prog_value control to the 2nd column of the select_program control
+'(needed as parameter in following append query)
+
+    Me.prog_value = Me.select_program.Column(2)
+
+'Clear and append to temp tabl the list of data elements that belong to the selected program report
+    
+    DoCmd.SetWarnings False
+    DoCmd.OpenQuery ("report_levels_del")
+    DoCmd.OpenQuery ("report_levels_app")
+    DoCmd.OpenQuery ("obs_calc_del")
+    DoCmd.OpenQuery ("report_select_obs_dimensions_ID_obs")
+    DoCmd.SetWarnings True
+    
+If Me.FrameRepTyp = 1 Then
+    ' Call the public function that calculates and appends to the obs_calc temp table
+    ' the calculated data elements
+    ' according to the calculation rules defined by concept sets
+    
+    CalculateDE
+    
+    ' Open report
+    
+    DoCmd.OpenReport "report_levels_generic", acViewPreview
+
+Else
+    
+    'Populate the group criteria from the option group control selected on the report_qrybuild form
+    
+    If Me.FrameQtr = 1 Then
+        PivotGroupQtr = ", year_quarter_id"
+    Else
+        PivotGroupQtr = ""
+    End If
+    
+    If Me.FrameSubgp = 1 Then
+        PivotGroupSubgp = ", sub_group"
+    Else
+        PivotGroupSubgp = ""
+    End If
+    
+    If Me.FramePer = 1 Then
+        PivotGroupPer = ", period_report"
+    Else
+        PivotGroupPer = ""
+    End If
+    
+    Select Case Me.FrameGeo
+            
+        Case 1 'User selected Site level aggregation
+            PivotSelectStr = "SELECT cz.concept_ID_parent AS Region, cd.concept_ID_parent AS Zone, " & _
+                            "code_hfacility.district AS District, art_clinic_obs.hdepartment_id, code_hdepartment.hsector"
+            PivotGroupGeo = "GROUP BY cz.concept_ID_parent, cd.concept_ID_parent, " & _
+                            "code_hfacility.district, art_clinic_obs.hdepartment_id, code_hdepartment.hsector"
+        
+        Case 2 'User selected District aggregation
+            PivotSelectStr = "SELECT cz.concept_ID_parent AS Region, cd.concept_ID_parent AS Zone, " & _
+                            "code_hfacility.district AS District"
+            PivotGroupGeo = "GROUP BY cz.concept_ID_parent, cd.concept_ID_parent, " & _
+                            "code_hfacility.district"
+        
+        Case 3 'User selected Zonal aggregation
+            PivotSelectStr = "SELECT cz.concept_ID_parent AS Region, cd.concept_ID_parent AS Zone"
+            PivotGroupGeo = "GROUP BY cz.concept_ID_parent, cd.concept_ID_parent"
+        
+        
+        Case 4 'User selected Regional aggregation
+            PivotSelectStr = "SELECT concept_region.concept_ID_parent AS Nation, cz.concept_ID_parent AS Region"
+            PivotGroupGeo = "GROUP BY concept_region.concept_ID_parent, cz.concept_ID_parent"
+        
+        Case 5 'User selected National aggregation
+            PivotSelectStr = "SELECT concept_region.concept_ID_parent AS Nation"
+            PivotGroupGeo = "GROUP BY concept_region.concept_ID_parent"
+            
+    End Select
+    
+    PivotGroupStr = PivotGroupGeo & PivotGroupQtr & PivotGroupPer & PivotGroupSubgp
+    
+    'Define the elements of the Pivot SQL string
+    
+    PivotTransformStr = "TRANSFORM Sum(obs.data_value) AS SumOfdata_value"
+    PivotSelectStr = PivotSelectStr & PivotGroupQtr & PivotGroupPer & PivotGroupSubgp
+    PivotFromStr = "FROM (concept AS concept_data_element INNER JOIN (((code_hfacility INNER JOIN concept AS cd ON " & _
+                    "code_hfacility.district = cd.ID) INNER JOIN concept AS cz ON " & _
+                    "cd.concept_ID_parent = cz.ID) INNER JOIN (code_hdepartment INNER JOIN " & _
+                    "(((report_select_obs_dimensions_ID INNER JOIN art_clinic_obs ON report_select_obs_dimensions_ID.art_clinic_obs_id = " & _
+                    "art_clinic_obs.ID) INNER JOIN obs ON report_select_obs_dimensions_ID.obs_dimensions_ID = " & _
+                    "obs.obs_dimensions_ID) INNER JOIN report_levels ON obs.data_element = report_levels.data_element) ON " & _
+                    "code_hdepartment.ID = art_clinic_obs.hdepartment_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON " & _
+                    "concept_data_element.ID = obs.data_element) INNER JOIN concept AS concept_region ON " & _
+                    "cz.concept_ID_parent = concept_region.ID"
+   ' PivotFromStr = "FROM (concept AS concept_data_element INNER JOIN (((code_hfacility INNER JOIN concept AS concept_district ON " & _
+  '                  "code_hfacility.district = concept_district.ID) INNER JOIN concept AS concept_zone ON " & _
+ '                   "concept_district.concept_ID_parent = concept_zone.ID) INNER JOIN (code_hdepartment INNER JOIN " & _
+'                    "(((report_select_obs_dimensions_ID INNER JOIN art_clinic_obs ON report_select_obs_dimensions_ID.art_clinic_obs_id = " & _
+    '                "art_clinic_obs.ID) INNER JOIN obs ON report_select_obs_dimensions_ID.obs_dimensions_ID = " & _
+   '                 "obs.obs_dimensions_ID) INNER JOIN report_levels ON obs.data_element = report_levels.data_element) ON " & _
+  '                  "code_hdepartment.ID = art_clinic_obs.hdepartment_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON " & _
+ '                   "concept_data_element.ID = obs.data_element) INNER JOIN concept AS concept_region ON " & _
+'                    "concept_zone.concept_ID_parent = concept_region.ID"
+    PivotPivotStr = "PIVOT concept_data_element.concept_name"
+    PivotInStr = "IN (" & XTabColHead & ");"
+    
+'    Debug.Print PivotInStr
+'    Stop
+    
+    Set Dbs = CurrentDb
+    StrSQLPivot = PivotTransformStr & Chr(10) & PivotSelectStr & Chr(10) & PivotFromStr & Chr(10) & _
+                  PivotGroupStr & Chr(10) & PivotPivotStr & Chr(10) & PivotInStr
+ '   Debug.Print StrSQLPivot
+'    Stop
+    Set QryPivot = Dbs.QueryDefs("report_site_data")
+    QryPivot.sql = StrSQLPivot
+    
+    DoCmd.OpenQuery ("report_site_data")
+
+End If
+```
+
 #### To be addressed
+
+##### psm_rule_supply_batch
+
+Button Review quantification rules of Stock maanagement invokes map_regimen_supply_openfrm_Click. This calls the  query psm_rule_dim_de_list_tbl (which is created by psm_rule_dim_de_list_mktbl) and then loads the various elements of the form psm_rule_supply_batch. E.g. query psm_rule_supply_batch and supply_item_label (for combobox supply item id).
+
+Access implicitly combines these various configured datasources/queries to send one SQL query to MSSQL. It appears as if Access combines implicit and explicit joins (or maybe doesn't restructure the queries, but simply 'throws' them into the query execution). But unlike Access MSSQL adheres to the SQL standard and doesn't fully support this syntax of Access. In addition here the same table is joined multiple times. Hence the query fails with some errors (like 'The multi-part identifier "dbo.concept.ID" could not be bound'). (Mixing implicit and explicit joins (http://stackoverflow.com/a/7314936))
+
+There doesn't seem to be a way in Access to change this query construction method. But in this case 'outsourcing' the query supply_item_label with its 4 joins to concept into its own subquery supply_item_label_base and expose/reuse its columns in the query supply_item_label avoids the big SQL query generated by the form psm_rule_supply_batch.
+
+supply_item_label_base:
+```sql
+SELECT supply_item.ID, concept.concept_name & " " & [strength] & " " & concept_3.concept_name & " (" & [pack_size] & " " & concept_2.concept_name & ")" AS supply_item_label, concept_3.concept_name AS pack_type_label, concept_4.concept_name AS inventory_unit_label, supply_item.paed_form
+FROM concept INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
+ORDER BY concept.concept_name & " " & [strength] & " " & concept_3.concept_name & " (" & [pack_size] & " " & concept_2.concept_name & ")";
+```
+
+supply_item_label:
+```sql
+SELECT supply_item_label_base.ID, supply_item_label_base.supply_item_label, supply_item_label_base.pack_type_label, supply_item_label_base.inventory_unit_label, supply_item_label_base.paed_form
+FROM supply_item_label_base
+ORDER BY supply_item_label_base.supply_item_label;
+```
+
+For reference purpose this is the query send the the server:
+```sql
+SELECT "dbo"."psm_dist_round"."ID","dbo"."psm_dist_batch"."ID","dbo"."map_regimen_supply"."ID","concept_3"."concept_name" ,
+"dbo"."concept"."concept_name" ,"dbo"."supply_item"."strength" ,"dbo"."supply_item"."pack_size" ,
+"concept_2"."concept_name" ,"dbo"."concept"."ID","dbo"."supply_item"."ID","concept_1"."ID","concept_2"."ID",
+"concept_3"."ID","concept_4"."ID" 
+FROM "dbo"."psm_dist_round","dbo"."psm_dist_batch","dbo"."concept",
+"dbo"."concept" "concept_1","dbo"."concept" "concept_2","dbo"."concept" "concept_3","dbo"."concept" "concept_4",
+{oj "dbo"."map_regimen_supply" 
+LEFT OUTER JOIN "dbo"."supply_item" ON (("dbo"."map_regimen_supply"."supply_item_ID" = "dbo"."supply_item"."ID" ) 
+AND ((((("dbo"."concept"."ID" = "dbo"."supply_item"."item" ) AND ("dbo"."supply_item"."presentation" = "concept_1"."ID" ) ) 
+AND ("dbo"."supply_item"."pack_unit" = "concept_2"."ID" ) ) AND ("dbo"."supply_item"."pack_type" = "concept_3"."ID" ) ) 
+AND ("dbo"."supply_item"."inventory_unit" = "concept_4"."ID" ) ) ) }
+WHERE ((("dbo"."psm_dist_round"."dist_round" =  ? ) 
+AND ("dbo"."psm_dist_round"."ID" = "dbo"."psm_dist_batch"."psm_dist_round_id" ) ) 
+AND ("dbo"."psm_dist_batch"."supply_item_ID" = "dbo"."map_regimen_supply"."supply_item_ID" ) )
+```
+
+And these are the errors messages from MSSQL:
+```
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "dbo.concept.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_1.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_2.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_3.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_4.ID" could not be bound. (4104) 
+```
+
+##### art_reg_cum_now_calc
+
+ODBC fail
 
 ##### art_quart_reg_prev_now
 
 ODBC fail
 
 many The multi-part identifier "MS1.period_report" could not be bound. discovered with ODBC Tracing
+
+Potentially flatten query hierarchy through MSSQL view like this and replace the relevant art_... queries with this. But still doesn't work e.g. for art_reg_cum_now_calc
+
+```sql
+SELECT        art_clinic_obs.ID, art_clinic_obs.year_quarter_id, code_year_quarter.year, code_year_quarter.quarter, art_clinic_obs.hdepartment_id, obs.data_element, 
+                         obs.data_value, concept_set.concept_ID_set, obs_dimensions.period_report, obs_dimensions.sub_group
+FROM            dbo.code_year_quarter AS code_year_quarter INNER JOIN
+                         dbo.art_clinic_obs AS art_clinic_obs ON code_year_quarter.ID = art_clinic_obs.year_quarter_id INNER JOIN
+                         dbo.obs_dimensions AS obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id INNER JOIN
+                         dbo.obs AS obs INNER JOIN
+                         dbo.concept_set AS concept_set ON obs.data_element = concept_set.concept_ID_member ON obs_dimensions.ID = obs.obs_dimensions_ID
+```
 
 ##### art_reg_cum_now_valid
 
@@ -358,25 +686,28 @@ ODBC fail
 
 no ODBC fail anymore, but very slow
 
-##### report_site_data
+##### chk_surv_de_reg
 
-now seems to run, but very slow
+* Heterogeneous join between local table map_survival_cohost and remote tables art_clinic_obs, obs_dimensions, code_year_quarter
+* Local map table has approx 7500 records. Appears as if for every record a query to art_clinic_obs (or obs_dimensions) is invoked. So no 'bulk query' happens, whereas with the Access the filter on art_clinic_obs is immediately available. (https://support.microsoft.com/en-us/help/286222/how-to-optimize-microsoft-access-when-using-odbc-data-sources)
+* Looks as if the join between art_clinic_obs and obs_dimensions together with map_survival_cohort slows it down. Removing the join between art_clinic_obs speeds up the query. There introduce a base join without obs_dimensions and later then link it in.
 
-ODBC error. Big query; joins 10 tables and queries together.
-
-Msg 1011, Level 16, State 1, Line 1
-The correlation name 'concept_district' is specified multiple times in a FROM clause.
-
-The generated SQL uses the same aliases multiple times (unsure why). Renaming the alias for concept_district and concept_zone and prepend each time e.g. _2 solves the problem.
-
-Full query definition:
+chk_surv_de_reg_base
 ```sql
-TRANSFORM Sum(obs.data_value) AS SumOfdata_value
-SELECT concept_region.concept_ID_parent AS Nation
-FROM ((concept AS concept_district2 INNER JOIN concept AS concept_zone2 ON concept_district2.concept_ID_parent = concept_zone2.ID) INNER JOIN concept AS concept_region ON concept_zone2.concept_ID_parent = concept_region.ID) INNER JOIN (code_hfacility INNER JOIN (code_hdepartment INNER JOIN (concept AS concept_data_element INNER JOIN (((report_select_obs_dimensions_ID INNER JOIN art_clinic_obs ON report_select_obs_dimensions_ID.art_clinic_obs_id = art_clinic_obs.ID) INNER JOIN obs ON report_select_obs_dimensions_ID.obs_dimensions_ID = obs.obs_dimensions_ID) INNER JOIN report_levels ON obs.data_element = report_levels.data_element) ON concept_data_element.ID = obs.data_element) ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON concept_district2.ID = code_hfacility.district
-GROUP BY concept_region.concept_ID_parent
-PIVOT concept_data_element.concept_name In ("Males tested","Females non-pregnant","Females pregnant","Children below 12 mths (Age group A)","Children 12 mths - 14 yrs (Age group B)","Young adults 15-24 years (Age group C)","Older adults 25+ yrs (Age group D)","PITC","Family Referral Slip (FRS)","Other (VCT, etc.) HTC access","Never tested before","Last negative","Last positive","Last exposed infant","Last inconclusive","Counseled with partner / partner present","Counseled alone / Partner not present","Single test negative","Single test positive","Test 1&2 negative","Test 1&2 positive","Test 1&2 discordant","New negative","New positive","New exposed infants","New inconclusive","Confirmatory positive","Confirmatory inconclusive");
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT art_clinic_obs.ID AS Form_ID_prev, map_survival_cohort.year_quarter_id_reg, art_clinic_obs.hdepartment_id, map_survival_cohort.sub_group, map_survival_cohort.data_element_reg, map_survival_cohort.data_element_surv
+FROM code_year_quarter INNER JOIN (art_clinic_obs INNER JOIN map_survival_cohort ON art_clinic_obs.year_quarter_id = map_survival_cohort.year_quarter_id_reg) ON code_year_quarter.ID = map_survival_cohort.year_quarter_id
+WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter])) ORDER BY art_clinic_obs.ID;
 ```
+
+chk_surv_de_reg
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT chk_surv_de_reg_base.Form_ID_prev, map_survival_cohort.year_quarter_id_reg, chk_surv_de_reg_base.hdepartment_id, obs_dimensions.ID AS obs_dimensions_id, chk_surv_de_reg_base.sub_group,chk_surv_de_reg_base.data_element_reg, chk_surv_de_reg_base.data_element_surv
+FROM obs_dimensions INNER JOIN chk_surv_de_reg_base ON obs_dimensions.art_clinic_obs_id = chk_surv_de_reg_base.Form_ID_prev
+WHERE (((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398));
+```
+
 
 ### Obsolete queries
 
@@ -386,36 +717,40 @@ Queries that either didn't work at all or run much slower, but aren't needed any
 * calc_test_result
 * pmtct_data
 
-### Unclear queries
+### Unclear queries / Slow or too slow queries 
 
 chk_outc
 chk_outc_new
 chk_outc_new_outlier
-
-
-#### Slow or too slow queries 
-
 chk_art_cohort_outcome_prev_now
-chk_surv_de_reg
 chk_surv_reg
 chk_surv_reggroup
 chk_surv_reg_diff
+chk_surv_de_reg_agg
 htc_set_site_district_greater_allq
 report_oi_quart_cum_expos_result_zone
 art_drug_stock_consum_year_quarter
 report_pmtct_trend_union
 report_pmtct_trend
 report_pmtct_trend_chart
-chk_surv_de_reg_agg
 report_pmtct_trend_xtab
 supply_item_ART_levels_agg
 art_clinic_obs_certif_sched
 complete_join_report_drug_stocks
 art_cum_to_death
 
-
 ### Reports
 
 #### report_tb_ks_oc_cm
 
 fails with ODBC error
+
+#### art_reg_cum_now_valid_new
+
+The multi-part identifier "dbo.obs.data_value" could not be bound."
+
+####
+
+you tried to assign the null value to a variable that is not a variant datat type
+
+recreate distribution list

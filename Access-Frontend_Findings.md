@@ -1,5 +1,20 @@
 ## Common
 
+### ODBC Timeouts
+
+### ODBC File-based DSN (datasource name)
+
+file with ending .dsn
+
+[ODBC]
+DRIVER=ODBC Driver 11 for SQL Server
+DATABASE=HIVData3
+WSID=IE11WIN7
+APP=Microsoft® Windows® Operating System
+Trusted_Connection=Yes
+SERVER=IE11WIN7\SQLEXPRESS
+
+
 ### Field properties
 
 Esp Caption, Format, Lookup Columns
@@ -65,6 +80,27 @@ Copy/paste Form Switchboard Backend Selector from blueprint DB
 ### Validation messages are not user friendly
 
 Often/always? quite cryptic and generic messages are displayed from the ODBC connection, e.g. when a constraint violation occurred on MSSQL.
+
+Possible custom error handler
+```
+Sub Update_Temp()
+On Error GoTo ErrorTrap
+    ' Execute connect code at this point
+Exit_errortrap:
+    Exit Sub
+ErrorTrap:
+    Dim myerror As Error
+    For Each myerror In DBEngine.Errors
+        With myerror
+            If .Number <> 3146 Then
+                MsgBox .Description
+            End If
+        End With
+    Next
+    Resume Exit_errortrap
+
+End Sub
+````
 
 ### Queries
 
