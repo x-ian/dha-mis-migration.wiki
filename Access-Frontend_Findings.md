@@ -1,5 +1,6 @@
 ## Common
 
+
 ### ODBC Timeouts
 
 ### ODBC File-based DSN (datasource name)
@@ -76,6 +77,24 @@ Private Sub UpdateLinkedTables_Click()
 End Sub
 
 Copy/paste Form Switchboard Backend Selector from blueprint DB
+
+Add to Switchboard:
+1 Textfields DbUser, ServerName, DbInstance, DbTrustedConnection
+1 ```sql
+Private Sub Form_Load()
+    Call updateConnectionDetails
+    Me.DbUser.value = CurrentUser()
+    Me.ServerName.value = CurrentServer()
+    Me.DbInstance.value = CurrentDbInstance()
+    Me.DbTrustedConnection = CurrentDbTrustedConnection()
+End Sub
+
+Private Sub UpdateLinkedTables_Click()
+    'RunCommand acCmdLinkedTableManager
+    DoCmd.OpenForm "Switchboard Backend Selector"
+    Call updateConnectionDetails
+End Sub
+```
 
 ### Validation messages are not user friendly
 
@@ -187,6 +206,8 @@ Adding unregistered HTC counsellor with ID 4444 (which form?)
 
 DBEngine(0).OpenDatabase(DbPath) - OpenDatabase with LinkedTables leads to runtime error 3024; once in Form_htc_provider_obs and twice in Form_obs_set. Instead of directly open the MDB files to use their index (which doesn't work with Linked Tables), it should be possible to rewrite this to directly use the proper queries.
 
+Some sources recommend the use of .LastModified right after the record was saved to bookmark and retrieve the ID of the newly created record. There is a small chance for a race condition / concurrency conflict, so instead of using this, a new query is invoked to lookup the ID of this new record.
+
 Import from github project / access / de-frontend / Form...
 
 ### Page 3 (Inventory count) is empty for new form entry
@@ -262,6 +283,33 @@ Roughly 500 MB of CSV dumps are compared by this approach.
 ### Method called test for Twillio SMS tests
 
 The SMS module contains a method called 'test'. Unsure about the scope and visibility within Access, but this seems to be invoked from other modules when these module use a local variable test (without explicitly defining it). This can cause test messages be sent through the SMS gateway. Better to rename (remove?) this test method.
+
+Add reference to MS XML 6.0 (via Tools - References)
+
+### Enable edits for ad-hoc deliveries
+
+### psm_relocate_subform expiry_date_AfterUpdate
+
+Event doesn't seem to fire on old Access-only backend (even though it is there). Yet on the migrated frontend the existing procedure seems to be invoked again. Most likely in the old frontend the event AfterUpdate was removed on the form, but the procedure remained in the code. And now during migrating from .MDB to .ACCDB Access automatically reactivated this event.
+
+This procedure recalculates the expiry_date, but apparently wrong (at least for the migrated DB). So it replaces the old entered value with a new invalid value blocking further processing.
+
+For now the event procedure is renamed to expiry_date_AfterUpdate_deactivated to clearly indicate that it isn't used.
+
+```
+Private Sub expiry_date_AfterUpdate()
+ If Not IsNull(Me.expiry_date) Then
+    Me.expiry_date = DateAdd("m", 1, DateValue("1/" & DatePart("m", Me.expiry_date) & "/20" & DatePart("d", Me.expiry_date))) - 1
+ Else
+    Me.expiry_date = Null
+ End If
+End Sub
+```
+
+### psm_relocate_subform auth_key
+
+Control Source is set to =authkey([ID]); a function from Module PubFunctions. This takes a record ID and generates the auth token for the text message. With the new frontend, this ID is only available once the record has been saved. Therefore this field only is populated once the record is saved.
+
 
 ### Invalid queries
 

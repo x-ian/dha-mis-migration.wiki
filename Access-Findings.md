@@ -143,6 +143,22 @@ Replacement thoughts:
 * If the SQL Server knows about all valid users, then it might automatically update these values on server side with triggers [[http://stackoverflow.com/questions/31634918/how-do-i-add-a-last-modified-and-created-column-in-a-sql-server-table]]
 * But the current VBA code should continue to work with most likely only minor modification to replace the CurrentUser calls with something else.
 
+select system_user returns either current local SQL Server username or Windows AD user (as domain\username). Within a SQL passthrough query this will return the current user login of MSSQL
+
+A custom public function CurrentUser() will overwrite built-in Access Security function.
+
+#### Trusted Connection
+
+1 Create AD user, with AD domain
+1 Add new login to MSSQL (under database, security, right click)
+1 Advanced search for either user or group for AD location (group search is deactivated as default)
+1 Select element from search
+1 User Mapping to DB HIVDatabase3
+1 Create Server Role and add login as member 
+1 Set permissions for each table, assign role and tweak permissions
+
+[[http://dba.stackexchange.com/questions/51311/using-ad-groups-vs-roles-in-sql-server]]
+
 ### Lookup Columns
 
 In Access Lookup columns with its RowSource setting serve these multiple purposes from below and blurry the line between client (UI) and server (backend) with convenient features:

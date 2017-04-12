@@ -1,3 +1,32 @@
+### Licenses
+
+MSSQL (Enterprise) without a license installs as a trial version. Full features for 180 days; afterwards most likely falls back to 'emergency mode'. Current MSSQL Enterprise version expires around end of June. Check how  many days remaining:
+```sql
+sp_configure 'show advanced options', 1;
+RECONFIGURE
+GO
+
+sp_configure 'Agent XPs', 1;
+RECONFIGURE
+GO
+
+DECLARE @RemainingTime INT
+DECLARE @InstanceName SYSNAME
+SELECT @InstanceName = CONVERT(SYSNAME, SERVERPROPERTY('InstanceName'))
+EXEC @RemainingTime = xp_qv '2715127595', @InstanceName
+SELECT @RemainingTime 'Remaining evaluation days:'
+
+GO
+```
+
+MSSQL Editions and restrictions ([[https://docs.microsoft.com/en-us/sql/sql-server/editions-and-supported-features-for-sql-server-2016#Anchor_0]]). Express is mostly limited to 1 CPU socket or 4 cores, 1 GB RAM, and 10 GB database size (unclear if file size or aggregated data limit).
+
+MS Access 2016 used for development. 2016 runtime environment should work.
+
+MS ODBC Driver 11 for SQL Server for integration between Access and MSSQSL needed.
+
+Windows 7 License: According to most sources besides the notifications there is no other negative impact of using a non-genuine Windows version. Nevertheless the Access Runtime doesn't install one these machines (tested with 2). Maybe the Access runtime is also seen as a Windows Optional component / update, which also isn't properly working with a non-licensed version.
+
 ### Technical Migration 
 
 ### Version control
