@@ -69,10 +69,9 @@ ORDER BY 1
 -- from: http://wvmitchell.blogspot.de/2011/06/sql-timestamp-and-access.html
 ```
 * Select whole result and copy/paste and execute into another new query windows of SSMS
-* Adjust constraint for htc_person.email according to [[Access-Findings]].
 * Adjust constraint for psm_relocate according to [[Access-Findings]].
 * Add validation for dates in art_clinic_obs and htc_site_obs
-* htc_person email validation Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
+* Adjust constraint for htc_person.email according to [[Access-Findings]]; htc_person email validation Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
 
 ### Access
 

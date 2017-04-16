@@ -1,11 +1,12 @@
 ## Tools for speed evaluation
 
 * ODBC logging for ODBC connection on local frontend system
-* MSSQL Server Profiler (e.g. accessible via SSMS menu Tools). Can also be used to dig closer to the source of a generic ODBC fail error message from within Access. If the problematic statement is found in the log, it can be copy/pasted into a query windows, executed and then (hopefully) receive better diagnostic information.
+* MSSQL Server Profiler (e.g. accessible via SSMS menu Tools). Can also be used to dig closer to the source of a generic ODBC fail error message from within Access. If the problematic statement is found in the log, it can be copy/pasted into a query windows, executed and then (hopefully) receive better diagnostic information. (https://docs.microsoft.com/en-us/sql/tools/sql-server-profiler/start-sql-server-profiler, https://msdn.microsoft.com/en-us/library/ff650699.aspx)
 * MSSQL Activity Monitor for a database engine (accessible via SSMS context menu on database engine, Recent expensive queries)
 * MSSQL Index analyse [[http://blog.sqlauthority.com/2011/01/03/sql-server-2008-missing-index-script-download/]] [[https://technet.microsoft.com/en-us/library/jj128029.aspx]] [[https://www.mssqltips.com/sqlservertutorial/256/discovering-unused-indexes/]]
 * Automated execution of Access query execution of as many param-less queries as possible (where possible replace parameters of queries with hardcoded test values)
 * Profile Access Frontend runtime with self-written VBA code (via profiler/* modules)
+* External MSSQL profiler SqlExpress (https://expressprofiler.codeplex.com/)
 
 ## Process for Speed analysis
 
@@ -144,12 +145,12 @@ WHERE (((map_regimen_supply_rule.default_rule)=True) AND ((obs_dimensions.sub_gr
 psm_site_stock_consumpt_allARV
 ```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
-SELECT psm_site_stock_consumpt_allARV_2.year_quarter_id, psm_site_stock_consumpt_allARV_2.district, psm_site_stock_consumpt_allARV_2.art_clinic_obs_ID, psm_site_stock_consumpt_allARV_2.hdepartment_id, art_drug_stocks.supply_item_ID, Sum(-Int(-[unit_month]*[data_value])) AS units_consum_month, psm_site_stock_consumpt_allARV_2.stock_date, First(art_drug_stocks.units_instock) AS units_SOH, art_drug_stocks.expiry_date_min, First(art_drug_stocks.units_exp6m) AS units_SOH_exp6m
-FROM psm_site_stock_consumpt_allARV_2 INNER JOIN art_drug_stocks ON (psm_site_stock_consumpt_allARV_2.art_clinic_obs_ID = art_drug_stocks.art_clinic_obs_id) AND (psm_site_stock_consumpt_allARV_2.supply_item_ID = art_drug_stocks.supply_item_ID)
-GROUP BY psm_site_stock_consumpt_allARV_2.year_quarter_id, psm_site_stock_consumpt_allARV_2.district, psm_site_stock_consumpt_allARV_2.art_clinic_obs_ID, psm_site_stock_consumpt_allARV_2.hdepartment_id, art_drug_stocks.supply_item_ID, psm_site_stock_consumpt_allARV_2.stock_date, art_drug_stocks.expiry_date_min;
+SELECT psm_site_stock_consumpt_allARV_base.year_quarter_id, psm_site_stock_consumpt_allARV_base.district, psm_site_stock_consumpt_allARV_base.art_clinic_obs_ID, psm_site_stock_consumpt_allARV_base.hdepartment_id, art_drug_stocks.supply_item_ID, Sum(-Int(-[unit_month]*[data_value])) AS units_consum_month, psm_site_stock_consumpt_allARV_base.stock_date, First(art_drug_stocks.units_instock) AS units_SOH, art_drug_stocks.expiry_date_min, First(art_drug_stocks.units_exp6m) AS units_SOH_exp6m
+FROM psm_site_stock_consumpt_allARV_base INNER JOIN art_drug_stocks ON (psm_site_stock_consumpt_allARV_base.art_clinic_obs_ID = art_drug_stocks.art_clinic_obs_id) AND (psm_site_stock_consumpt_allARV_base.supply_item_ID = art_drug_stocks.supply_item_ID)
+GROUP BY psm_site_stock_consumpt_allARV_base.year_quarter_id, psm_site_stock_consumpt_allARV_base.district, psm_site_stock_consumpt_allARV_base.art_clinic_obs_ID, psm_site_stock_consumpt_allARV_base.hdepartment_id, art_drug_stocks.supply_item_ID, psm_site_stock_consumpt_allARV_base.stock_date, art_drug_stocks.expiry_date_min;
 ```
 
-Field properties
+Above query with these Field properties:
 * Caption art_clinic_obs_id: Form ID
 * Caption supply_item_id: Product
 * units_consum_monthly: Format #,##0 , Caption Monthly consumption
@@ -159,8 +160,8 @@ Field properties
 psm_site_stock_consumpt_adjust_allARV
 ```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
-SELECT psm_site_stock_consumpt_allARV_3.*, psm_relocate_adjust_rep_allARV.adjust_units_net, psm_relocate_adjust_rep_allARV.[Ad-hoc allocation from warehouse], psm_relocate_adjust_rep_allARV.Disposal, psm_relocate_adjust_rep_allARV.[Relocation between sites], psm_relocate_adjust_rep_allARV.[Scheduled distribution from warehouse], Nz([units_SOH],0)+Nz([adjust_units_net],0) AS net_balance, IIf(Nz([units_consum_month],0)>0,([net_balance]/[units_consum_month]),0) AS MoS
-FROM psm_site_stock_consumpt_allARV_3 LEFT JOIN psm_relocate_adjust_rep_allARV ON (psm_site_stock_consumpt_allARV_3.art_clinic_obs_ID = psm_relocate_adjust_rep_allARV.art_clinic_obs_id) AND (psm_site_stock_consumpt_allARV_3.supply_item_ID = psm_relocate_adjust_rep_allARV.supply_item_id);
+SELECT psm_site_stock_consumpt_allARV.*, psm_relocate_adjust_rep_allARV.adjust_units_net, psm_relocate_adjust_rep_allARV.[Ad-hoc allocation from warehouse], psm_relocate_adjust_rep_allARV.Disposal, psm_relocate_adjust_rep_allARV.[Relocation between sites], psm_relocate_adjust_rep_allARV.[Scheduled distribution from warehouse], Nz([units_SOH],0)+Nz([adjust_units_net],0) AS net_balance, IIf(Nz([units_consum_month],0)>0,([net_balance]/[units_consum_month]),0) AS MoS
+FROM psm_site_stock_consumpt_allARV LEFT JOIN psm_relocate_adjust_rep_allARV ON (psm_site_stock_consumpt_allARV.art_clinic_obs_ID = psm_relocate_adjust_rep_allARV.art_clinic_obs_id) AND (psm_site_stock_consumpt_allARV.supply_item_ID = psm_relocate_adjust_rep_allARV.supply_item_id);
 ```
 
 ##### psm_relo_site
@@ -180,14 +181,17 @@ ORDER BY[hfacility_name]
 ```
 
 change psm_relo_site to
+```sql
 SELECT psm_relo_site_base.ID, psm_relo_site_base.SiteName, psm_relo_site_base.hservice, psm_relo_site_base.active
 FROM psm_relo_site_base INNER JOIN psm_relo_site_service_min ON (psm_relo_site_base.hservice = psm_relo_site_service_min.hservice_min) AND (psm_relo_site_base.hfacility_id = psm_relo_site_service_min.hfacility_id)
 ORDER BY psm_relo_site_base.SiteName;
+```
 
 ##### report_art_alive_to
 
 Between statement of crosstab a problem, replace with >= and <=
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 TRANSFORM Sum(obs.data_value) AS data_value_sum
 SELECT art_clinic_obs.year_quarter_id
@@ -195,8 +199,9 @@ FROM code_year_quarter, (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_
 WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id] And (art_clinic_obs.year_quarter_id) >= [code_year_quarter].[id]-4) AND ((obs.data_element)=104 Or (obs.data_element)=96))
 GROUP BY art_clinic_obs.year_quarter_id
 PIVOT obs.data_element In (96,104);
+```
 
-##### report_art_live_14
+##### report_art_alive_0_14
 
 * Replace Between function with <= and >=
 * MS Access - Scaling of decimal value resulted in data truncation. Error 3759; add a Cdbl (ConvertDouble)
@@ -213,15 +218,18 @@ GROUP BY art_clinic_obs.year_quarter_id, 1/(-0.0049*(art_clinic_obs.year_quarter
 
 Between Statement of art_clinic_obs.year_quarter_id doesn't work with MSSQL; rewrite condition to explicitly give upper and lower limits.
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 SELECT art_clinic_obs.hdepartment_id, obs.data_element, obs.data_value, art_clinic_obs.year_quarter_id, code_year_quarter.ID AS year_quarter_id_now
 FROM code_year_quarter, (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID
 WHERE (((obs.data_element) In (97,102,103,104)) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id]) AND ((art_clinic_obs.year_quarter_id) >= ([code_year_quarter].[id]-8)) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]));
+```
 
 ##### report_tb_ks_oc_cm_quart
 
 between condition, rewrite to
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 TRANSFORM Sum(obs.data_value) AS data_value
 SELECT 1 AS [section], art_clinic_obs.year_quarter_id
@@ -229,6 +237,7 @@ FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs
 GROUP BY 1, art_clinic_obs.year_quarter_id
 ORDER BY art_clinic_obs.year_quarter_id
 PIVOT obs.data_element In (94,175,176,178,179,434,435,1034,1036,1037,1039);
+```
 
 ##### art_sched_set_rank
 
@@ -238,14 +247,17 @@ Replace both (DateAdd("h"... occurrences with (DateAdd("HH"... and switch to SQL
 
 TODO: Column headers and value lookups for art_sched_set_rank.hdepartment_id, art_sched_set_rank.year_quarter_ID
 
+```sql
 SELECT art_sched_set_rank.hdepartment_id, art_sched_set_rank.year_quarter_ID, art_sched_set_rank.team, art_sched_set_rank.sched_date, art_sched_set_rank.sched_seq, 1+(SELECT count(*) FROM art_sched_set WHERE art_sched_set.year_quarter_ID = art_sched_set_rank.year_quarter_ID AND art_sched_set.team = art_sched_set_rank.team AND (DateAdd("HH",art_sched_set.sched_seq, art_sched_set.sched_date)) < (DateAdd("HH",art_sched_set_rank.sched_seq, art_sched_set_rank.sched_date))) AS rank
 FROM art_sched_set AS art_sched_set_rank
 ORDER BY art_sched_set_rank.year_quarter_ID, art_sched_set_rank.team, art_sched_set_rank.sched_date, art_sched_set_rank.sched_seq;
+```
 
 ##### art_reg_quart_pub_priv
 
 Problem: Between condition of art_clinic_obs.year_quarter_id doesn't work with MSSQL, rewrite query to:
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 TRANSFORM Sum(obs.data_value) AS SumOfdata_value
 SELECT art_clinic_obs.year_quarter_id, obs_dimensions.period_report, Sum(obs.data_value) AS [Total ART registrations]
@@ -253,11 +265,13 @@ FROM code_year_quarter, ((concept AS concept_hsector INNER JOIN code_hdepartment
 WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[ID] AND art_clinic_obs.year_quarter_id >= [code_year_quarter].[ID]-3)) AND ((obs_dimensions.period_report)=394 Or (obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398) AND ((obs.data_element)=5))
 GROUP BY art_clinic_obs.year_quarter_id, obs_dimensions.period_report
 PIVOT [concept_name] & " sites ART registrations" In ("Public sites ART registrations","Private sites ART registrations");
+```
 
 ##### art_staff_obs_yq4
 
 WHERE condition: ((art_clinic_obs.year_quarter_id) Between [code_year_quarter].[ID] And [code_year_quarter].[ID]-3) AND
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 TRANSFORM Sum(IIf([worked]=1,1,0)) AS Expr2
 SELECT concept_set_1.concept_ID_member
@@ -265,11 +279,13 @@ FROM code_year_quarter, ((art_person INNER JOIN concept_set ON art_person.Qualif
 WHERE (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[ID]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[ID]-3) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((concept_set_1.concept_ID_set)=1625))
 GROUP BY concept_set_1.concept_ID_member
 PIVOT code_yq.Year & " Q" & code_yq.Quarter;
+```
 
 ##### check_tbdata_prev
 
 Empty, Problematic WHERE condition: ((art_clinic_obs.year_quarter_id) Between [code_year_quarter].[ID]-1 And [code_year_quarter].[ID]-4) AND
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Byte;
 TRANSFORM First(obs.data_value) AS FirstOfdata_value
 SELECT art_clinic_obs.year_quarter_id, art_clinic_obs.hdepartment_id
@@ -277,21 +293,30 @@ FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs
 WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[ID]-1) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[ID]-4) AND ((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398) AND ((obs.data_element) Between 175 And 179))
 GROUP BY art_clinic_obs.year_quarter_id, art_clinic_obs.hdepartment_id
 PIVOT obs.data_element In (175,176,178,179);
+```
 
 ##### report_expos_cohort_reg
 
 empty, problematic WHERE condition: ((art_clinic_obs.year_quarter_id) Between [code_year_quarter].[id] And [code_year_quarter].[id]-9) AND
 
+```sql
 PARAMETERS [Enter year] Short, [Enter quarter] Short;
 SELECT art_clinic_obs.year_quarter_ID-code_year_quarter.ID AS year_quarter_id_diff, art_clinic_obs.year_quarter_id, art_clinic_obs.hdepartment_id, obs.data_element, obs.data_value
 FROM code_year_quarter, art_clinic_obs INNER JOIN (obs_dimensions INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id
 WHERE (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id]) AND ((art_clinic_obs.year_quarter_id) >= [code_year_quarter].[id]-9) AND ((obs.data_element)=57 Or (obs.data_element)=66) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]) AND ((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398));
+```
 
 ##### art_sched_report
 
 Multiple queries with at least one outer join. the problematic is link is between art_sched_date and code_hdepartment_tb_bmu which itself is a query containing code_hdepartment and code_hfacility. SQL generated by for MSSQL is invalid (Msg 4104 The multi-part identifier ... could not be bound). Discovered by using SQL Profiler to check which SQL statement was send to MSSQL and manually running it in SSMS.
 
 Solution: Make code_hdepartment_tb_bmu a SQL passthrough query.
+
+```sql
+SELECT code_hfacility.hfacility_name, code_hdepartment.ID AS hdepartment_ID, code_hdepartment.hfacility_id
+FROM code_hfacility INNER JOIN code_hdepartment ON code_hfacility.ID = code_hdepartment.hfacility_id
+WHERE (((code_hdepartment.hservice)=299) AND ((code_hdepartment.Voided)=0) AND ((code_hfacility.Voided)=0));
+```
 
 ##### code_hdepartment_spokehub
 
@@ -366,7 +391,7 @@ PIVOT [rank]+1 In (1,2,3,4,5);
 
 dynamic query, built with code from Form_report_qrybuild.rep_select_qry_Click
 
-Show data works, export failed with ODBC error:
+Show data works, export fails with ODBC error:
 Msg 1011, Level 16, State 1, Line 1
 The correlation name 'concept_district' is specified multiple times in a FROM clause.
 
@@ -599,6 +624,7 @@ Else
     DoCmd.OpenQuery ("report_site_data")
 
 End If
+End Sub
 ```
 
 ##### psm_rule_supply_batch
@@ -667,11 +693,13 @@ ODBC fail
 
 ##### art_quart_reg_prev_now
 
-ODBC fail
+ODBC fail: many The multi-part identifier "MS1.period_report" could not be bound. discovered with ODBC Tracing
 
-many The multi-part identifier "MS1.period_report" could not be bound. discovered with ODBC Tracing
+RIGHT/LEFT JOIN vs. INNER JOIN: Looks like INNER JOINs are ok to nest, but LEFT/RIGHT ones cause problems.
 
-Potentially flatten query hierarchy through MSSQL view like this and replace the relevant art_... queries with this. But still doesn't work e.g. for art_reg_cum_now_calc
+Seems as if Access is using both implicit and explicit join notation. This works with Access-only backend, but is against SQL standard (at least for MSSQL) when using ODBC. Implicit join because of ((art_clinic_obs.year_quarter_id)=[code_year_quarter].[id]-1) ???
+
+Failed attempts: Potentially flatten query hierarchy through MSSQL views like below and replace the relevant art_... queries with this. But still doesn't work e.g. for art_reg_cum_now_calc
 
 ```sql
 SELECT        art_clinic_obs.ID, art_clinic_obs.year_quarter_id, code_year_quarter.year, code_year_quarter.quarter, art_clinic_obs.hdepartment_id, obs.data_element, 

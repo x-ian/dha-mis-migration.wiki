@@ -69,6 +69,28 @@ GO
 
 ```
 
+### Form controls Event handlers
+
+Every (most?) controls on Forms can potentially have multiple Eventhandlers (like OnClick or OnUpdate). These Eventhandlers are labeled after the name of the control plus a postfix of the type of event (like btnDoSomething_OnClick).
+
+Typically these handlers are automatically created when clicking in the Form Designer to the matching Control property. However after this event handler is generated in code, it is possible to remove the link/reference to this particular event handler from the Control properties. This will leave the code of event handler (including its name) intact, but removes the reference from the control to this handler. It won't be used anymore. It could be considered to be bad practice to do this, but nevertheless possible.
+
+During the upgrade process of the old MDB frontend file to the new ACCDB format, all objects including controls and code were imported (a simple 'Save as' in the new file format didn't properly work). But this import of Access re-creates links between event handlers of controls and code whenever it finds a matching name (like btnDoSomething_OnClick) regardless of what the property of this control contained. Therefore during this upgrading previously deactivated event handlers were activated again.
+
+The code in ExportAllControlEventHandlers loops through every control of every form and creates a file called controls.csv in the directory of the Access file. Doing this for old and migrated frontend allows a file diff to spot the differences.
+
+#### DE
+
+Within 3000 potential Event Handlers these differences were detected:
+* htc_provider_obs,htc_prov_id,OnExit,
+* htc_provider_obs,Correct_pt_result,OnDirty,[Event Procedure]
+* art_drug_stocks_supply_item_v10,expiry_date_min,OnDirty,[Event Procedure]
+* art_clinic_obs_v8,year_quarter_id,AfterUpdate,[Event Procedure]
+
+#### Analyse
+
+No differences detected among ~6300 potential event handlers.
+
 ### Backend DB selector
 
 In Switchboard for Change Backend Button
@@ -80,20 +102,41 @@ Copy/paste Form Switchboard Backend Selector from blueprint DB
 
 Add to Switchboard:
 1 Textfields DbUser, ServerName, DbInstance, DbTrustedConnection
-1 ```sql
+1 Modify switchboard form load to
+```
 Private Sub Form_Load()
+
+    ' leave app if no db access
+    If Not databaseAccess() Then
+        MsgBox "No Database access." & vbCrLf & "Either wrong user credentials or Database Server not available)." & vbCrLf & "username, server" & vbCrLf & "Exiting now."
+        Application.Quit
+    End If
+
+	' ... do your stuff 
+	
     Call updateConnectionDetails
     Me.DbUser.value = CurrentUser()
     Me.ServerName.value = CurrentServer()
     Me.DbInstance.value = CurrentDbInstance()
     Me.DbTrustedConnection = CurrentDbTrustedConnection()
 End Sub
-
+```
+1 Modify Switchboard to
+```sql
 Private Sub UpdateLinkedTables_Click()
     'RunCommand acCmdLinkedTableManager
     DoCmd.OpenForm "Switchboard Backend Selector"
     Call updateConnectionDetails
+    Me.DbUser.value = CurrentUser()
+    Me.ServerName.value = CurrentServer()
+    Me.DbInstance.value = CurrentDbInstance()
+    Me.DbTrustedConnection = CurrentDbTrustedConnection()
 End Sub
+```
+
+Create SQL passthrough query current_user
+```sql
+SELECT system_user;
 ```
 
 ### Validation messages are not user friendly

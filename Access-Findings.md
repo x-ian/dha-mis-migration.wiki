@@ -583,7 +583,7 @@ and after migration modify constraint on MSSQL for email to
 
 ### Cascading deletes
 
-deactivate 'Delete Related Records' and 'Cascade Update related fields' due to self-referencing/recursive relationship for:
+deactivate 'Cascade Delete Related Records' and 'Cascade Update related fields' due to self-referencing/recursive relationship for:
 * art_person.DeDuplicate_ID (from art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A})
 * concept.concept_ID_parent (from concept${797EFA0C-4CD6-4601-B124-310D2D66237C})
 * htc_person.deduplicate_ID (from htc_person${0D7B2B81-B2F1-41D5-A00D-E9F2FAEA4A08})
