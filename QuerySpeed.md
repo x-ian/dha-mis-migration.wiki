@@ -687,41 +687,102 @@ DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-par
 
 #### To be addressed
 
-##### art_reg_cum_now_calc
+##### art_reg_cum_now art_reg_cum_now_calc art_reg_cum_now_valid art_reg_cum_outc_valid art_reg_cum_prev art_reg_quart_now
 
-ODBC fail
+TO BE VERIFIED: art_reg_cum_now_valid might have differences. In old test data set 773 records are retrieved for Q4/2016 while in new datase only 731 and for art_reg_cum_outc_valid 732 vs 731 records. Unclear if queries produce different results or the dataset are slightly different (potentially the case due to test data entry by clerks).
 
-##### art_quart_reg_prev_now
+Part of 6. Data Cleaning - 3. Data consistency. Some of the subqueries (e.g. art_reg_cum_now_calc, art_quart_reg_prev_now, art_reg_cum_now_valid, art_reg_cum_prev_valid) fail (see graph for dependency hierarchy). And deeper nested failing queries'propagate' upwards.
 
-ODBC fail: many The multi-part identifier "MS1.period_report" could not be bound. discovered with ODBC Tracing
+For example art_quart_reg_prev_now with this ODBC error: many The multi-part identifier "MS1.period_report" could not be bound. discovered with ODBC Tracing
 
 RIGHT/LEFT JOIN vs. INNER JOIN: Looks like INNER JOINs are ok to nest, but LEFT/RIGHT ones cause problems.
 
 Seems as if Access is using both implicit and explicit join notation. This works with Access-only backend, but is against SQL standard (at least for MSSQL) when using ODBC. Implicit join because of ((art_clinic_obs.year_quarter_id)=[code_year_quarter].[id]-1) ???
 
-Failed attempts: Potentially flatten query hierarchy through MSSQL views like below and replace the relevant art_... queries with this. But still doesn't work e.g. for art_reg_cum_now_calc
+I didn't find a solution just within Access by restructuring the queries. Instead all subqueries are moved to a MSSQL view and only the top-level queries art_reg_cum_outc_valid_base and art_reg_cum_now_valid_base have a matching Access query pendant where the parameters year and quarter are specified.
 
+view_art_reg_cum_now
 ```sql
-SELECT        art_clinic_obs.ID, art_clinic_obs.year_quarter_id, code_year_quarter.year, code_year_quarter.quarter, art_clinic_obs.hdepartment_id, obs.data_element, 
-                         obs.data_value, concept_set.concept_ID_set, obs_dimensions.period_report, obs_dimensions.sub_group
-FROM            dbo.code_year_quarter AS code_year_quarter INNER JOIN
-                         dbo.art_clinic_obs AS art_clinic_obs ON code_year_quarter.ID = art_clinic_obs.year_quarter_id INNER JOIN
-                         dbo.obs_dimensions AS obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id INNER JOIN
-                         dbo.obs AS obs INNER JOIN
-                         dbo.concept_set AS concept_set ON obs.data_element = concept_set.concept_ID_member ON obs_dimensions.ID = obs.obs_dimensions_ID
+SELECT        dbo.art_clinic_obs.ID AS Form_ID_now, dbo.art_clinic_obs.year_quarter_id, dbo.code_year_quarter.year, dbo.code_year_quarter.quarter, 
+                         dbo.art_clinic_obs.hdepartment_id, dbo.obs.data_element, dbo.obs.data_value, dbo.concept_set.concept_ID_set, dbo.concept_set.sort_weight
+FROM            dbo.code_year_quarter INNER JOIN
+                         dbo.art_clinic_obs ON dbo.code_year_quarter.ID = dbo.art_clinic_obs.year_quarter_id INNER JOIN
+                         dbo.obs_dimensions ON dbo.art_clinic_obs.ID = dbo.obs_dimensions.art_clinic_obs_id INNER JOIN
+                         dbo.obs INNER JOIN
+                         dbo.concept_set ON dbo.obs.data_element = dbo.concept_set.concept_ID_member ON dbo.obs_dimensions.ID = dbo.obs.obs_dimensions_ID
+WHERE        (dbo.concept_set.concept_ID_set = 496 OR
+                         dbo.concept_set.concept_ID_set = 494 OR
+                         dbo.concept_set.concept_ID_set = 899) AND (dbo.obs_dimensions.period_report = 394) AND (dbo.obs_dimensions.sub_group = 398)
 ```
 
-##### art_reg_cum_now_valid
+view art_reg_cum_prev
+```sql
+SELECT        dbo.art_clinic_obs.ID AS Form_ID_prev, dbo.code_year_quarter.ID, dbo.code_year_quarter.year, dbo.code_year_quarter.quarter, dbo.art_clinic_obs.hdepartment_id, 
+                         dbo.obs.data_element, dbo.obs.data_value
+FROM            dbo.code_year_quarter INNER JOIN
+                         dbo.art_clinic_obs INNER JOIN
+                         dbo.obs_dimensions ON dbo.art_clinic_obs.ID = dbo.obs_dimensions.art_clinic_obs_id INNER JOIN
+                         dbo.obs INNER JOIN
+                         dbo.concept_set ON dbo.obs.data_element = dbo.concept_set.concept_ID_member ON dbo.obs_dimensions.ID = dbo.obs.obs_dimensions_ID ON 
+                         dbo.code_year_quarter.ID - 1 = dbo.art_clinic_obs.year_quarter_id
+WHERE        (dbo.concept_set.concept_ID_set = 496 OR
+                         dbo.concept_set.concept_ID_set = 494 OR
+                         dbo.concept_set.concept_ID_set = 899) AND (dbo.obs_dimensions.period_report = 394) AND (dbo.obs_dimensions.sub_group = 398)
+```
 
-ODBC fail
+view art_reg_quart_now
+```sql
+SELECT        dbo.art_clinic_obs.year_quarter_id, dbo.code_year_quarter.year, dbo.code_year_quarter.quarter, dbo.art_clinic_obs.hdepartment_id, dbo.obs.data_element, 
+                         dbo.obs.data_value
+FROM            dbo.code_year_quarter INNER JOIN
+                         dbo.art_clinic_obs ON dbo.code_year_quarter.ID = dbo.art_clinic_obs.year_quarter_id INNER JOIN
+                         dbo.obs_dimensions ON dbo.art_clinic_obs.ID = dbo.obs_dimensions.art_clinic_obs_id INNER JOIN
+                         dbo.obs INNER JOIN
+                         dbo.concept_set ON dbo.obs.data_element = dbo.concept_set.concept_ID_member ON dbo.obs_dimensions.ID = dbo.obs.obs_dimensions_ID
+WHERE        (dbo.concept_set.concept_ID_set = 496 OR
+                         dbo.concept_set.concept_ID_set = 494) AND (dbo.obs_dimensions.period_report = 393) AND (dbo.obs_dimensions.sub_group = 398)
+```
 
-no ODBC fail anymore, but very slow
+view art_reg_cum_outc_valid_base
+```sql
+SELECT        dbo.view_art_reg_cum_now.Form_ID_now, dbo.view_art_reg_cum_prev.Form_ID_prev, dbo.view_art_reg_cum_now.year_quarter_id, 
+                         dbo.view_art_reg_cum_now.year, dbo.view_art_reg_cum_now.quarter, dbo.view_art_reg_cum_now.hdepartment_id, 
+                         dbo.view_art_reg_cum_now.concept_ID_set AS Section, dbo.view_art_reg_cum_now.sort_weight, dbo.view_art_reg_cum_now.data_element, 
+                         dbo.view_art_reg_cum_now.data_value AS val_cum_now, dbo.view_art_reg_cum_prev.data_value AS val_cum_prev
+FROM            dbo.view_art_reg_cum_prev INNER JOIN
+                         dbo.view_art_reg_cum_now ON dbo.view_art_reg_cum_prev.data_element = dbo.view_art_reg_cum_now.data_element AND 
+                         dbo.view_art_reg_cum_prev.hdepartment_id = dbo.view_art_reg_cum_now.hdepartment_id AND 
+                         dbo.view_art_reg_cum_prev.data_value - 10 > dbo.view_art_reg_cum_now.data_value AND dbo.view_art_reg_cum_prev.year = dbo.view_art_reg_cum_now.year AND
+                          dbo.view_art_reg_cum_prev.quarter = dbo.view_art_reg_cum_now.quarter
+WHERE        (dbo.view_art_reg_cum_now.concept_ID_set = 899)
+```
 
-##### art_reg_cum_prev_valid
+view art_reg_cum_now_calc
+```sql
+SELECT        dbo.view_art_reg_cum_prev.Form_ID_prev, a1.hdepartment_id, a1.data_element, COALESCE (dbo.view_art_reg_cum_prev.data_value, 0) 
+                         + a1.data_value AS val_cum_calc, a1.data_value AS val_quart_now, dbo.view_art_reg_cum_prev.data_value AS val_cum_prev, a1.year, a1.quarter, 
+                         a1.year_quarter_id
+FROM            dbo.view_art_reg_cum_prev RIGHT OUTER JOIN
+                         dbo.view_art_reg_quart_now AS a1 ON dbo.view_art_reg_cum_prev.data_element = a1.data_element AND 
+                         dbo.view_art_reg_cum_prev.hdepartment_id = a1.hdepartment_id
+WHERE        (dbo.view_art_reg_cum_prev.year = a1.year) AND (dbo.view_art_reg_cum_prev.quarter = a1.quarter)
+```
 
-ODBC fail
-
-no ODBC fail anymore, but very slow
+view art_reg_cum_now_valid_base
+```sql
+SELECT        dbo.view_art_reg_cum_now.Form_ID_now, dbo.view_art_reg_cum_now_calc.Form_ID_prev, dbo.view_art_reg_cum_now.year_quarter_id, 
+                         dbo.view_art_reg_cum_now.year, dbo.view_art_reg_cum_now.quarter, dbo.view_art_reg_cum_now.hdepartment_id, 
+                         dbo.view_art_reg_cum_now.concept_ID_set AS Section, dbo.view_art_reg_cum_now.sort_weight, dbo.view_art_reg_cum_now.data_element, 
+                         dbo.view_art_reg_cum_now.data_value AS val_cum_now, dbo.view_art_reg_cum_now_calc.val_cum_calc, dbo.view_art_reg_cum_now_calc.val_quart_now, 
+                         dbo.view_art_reg_cum_now_calc.val_cum_prev
+FROM            dbo.view_art_reg_cum_now_calc INNER JOIN
+                         dbo.view_art_reg_cum_now ON dbo.view_art_reg_cum_now_calc.hdepartment_id = dbo.view_art_reg_cum_now.hdepartment_id AND 
+                         dbo.view_art_reg_cum_now_calc.data_element = dbo.view_art_reg_cum_now.data_element AND 
+                         dbo.view_art_reg_cum_now_calc.year_quarter_id = dbo.view_art_reg_cum_now.year_quarter_id AND 
+                         dbo.view_art_reg_cum_now_calc.year = dbo.view_art_reg_cum_now.year AND 
+                         dbo.view_art_reg_cum_now_calc.quarter = dbo.view_art_reg_cum_now.quarter
+WHERE        (ABS(dbo.view_art_reg_cum_now.data_value - dbo.view_art_reg_cum_now_calc.val_cum_calc) > 2)
+```
 
 ##### chk_surv_de_reg
 
