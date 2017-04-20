@@ -286,14 +286,6 @@ FROM (concept AS concept_district
 ORDER BY SiteName;
 ```
 
-#### map_regimen_stock_data (select query) 
-
-used in:
-
-	* map_regimen_supply_rule
-
-No migration issues
-
 #### supply_item_label (select query) 
 
 used in:
@@ -388,39 +380,6 @@ FROM psm_relocate INNER JOIN psm_relocate_duplicates1 ON (psm_relocate.move_date
 ORDER BY psm_relocate.supply_item_ID, psm_relocate.move_date, psm_relocate.hdepartment_id_send, psm_relocate.hdepartment_id_recv, psm_relocate.expiry_date;
 ```
 
-### Reference to non-existant query code_yn 
-
-Field code_hdepartment.htc_mohcertified refers non-existing query called code_yn. 
-
-**Action Item:** to be deleted
-
-### Empty tables
-
-No problem for migration, but maybe these empty tables are no longer or not yet needed?
-
-* htc_obs.csv
-* htc_obs_dimensions.csv
-* htc_site_obs.csv
-* htc_site_person_obs.csv
-* htc_supervisor.csv
-
-* psm_ro_item
-* psm_ro_sheet
-* psm_ro_site.csv
-
-* psm_relocate_old
-
-**Action item:** To be removed
-
-### Non-migrated tables due to lookup columns
-
-* code_facility_GPS: No PK, hfacility_id is lookup column, can't be migrated this way **Action Item:** as it is not used, remove the table altogether
-
-### Space in field names
-
-* Facility name (in table code_hfacility_GPS), requires enclosing [] or rename to be more compliant with SQL. **Action item:** no longer relevant as the whole table will be removed
-* Organisational unit name (table tblOrgUnit), requires enclosing [] or rename to be more compliant with SQL. **Action item:** table unused, remove table
-
 ### Tables without PKs
 
 Tables in Access with an AutoNumber field and the column name ID (maybe even as only part of its name) will be automatically treated as a PK/index field in Access (according to some source on the web; maybe additional research useful). During the migration to MSSQL these fields are automatically treated as Primary Keys and do not require additional attention.
@@ -434,19 +393,6 @@ However some tables do not fit into the above category. They are still migrate-a
 * population: Uniq with year, district, rururb, sex age5, **Action Item:** also moving to the backend/frontend db, not to migrate
 * pop_sex_district_hiv, **Action Item:** introduce new field ID as PK
 
-### Constraint violations (due to newly introduced checks?)
-
-* art_person, **Action Item:** modify data as follows
-    * 51 rows where qualification is null
-    * DoCmd.RunSQL "UPDATE art_person SET [Qualification]=888 WHERE [Qualification] IS NULL;"
-* psm_dist_item **Action Item:** modify data as follows
-    * 10671 rows where units_adjusted (relocated) or consum_min is null
-    * DoCmd.RunSQL "UPDATE psm_dist_item SET [units_adjust]=0 WHERE [units_adjust] IS NULL;"
-    * DoCmd.RunSQL "UPDATE psm_dist_item SET [consum_min]=0 WHERE [consum_min] IS NULL;"
-
-### Nullable ID field
-
-* Field htc_prov.ID is not required and nullable, yet still the primary key. Nevertheless every row has a valid entry (nowadays?). Still migrate-able, but maybe readonly through Access frontend. **Action Item:** change to required and not nullable
 
 ### supply_item
 
@@ -466,15 +412,6 @@ Solution:
 create index index_supply_item_allow_null unique on supply_item(CMS_code) 
  where CMS_Code is not null;
 ```
-
-### Field name 'User'
-
-* Column 'User' has a name that might cause problems for the Access frontends to function correctly against MSSQL. 
-* In SQL standard user is a reserved keyword. It is still working within MSSQL, but it needs to be enclosed within []. 
-* The field user is used in 34 tables.
-* Access query definitions that don't use enclosing brackets are still working (at least if not a SQL pass-through query). So Access seems to take of this. But when copy/pasting the SQL statement into the SSMS and execute it right on the server, it fails.
-
-For now leave it as it is as the Access SQL parser should take care of this and therefore  shouldn't cause problems.
 
 ### SSMA_TimeStamp
 
@@ -551,56 +488,6 @@ DoCmd.RunSQL ("delete from code_hdepartment where code_hdepartment.service_start
 Access can use “time-only datetime fields” where the date part is hidden with an Input mask. Still Access stores a full timestamp including the date part, but defaults the date fraction automatically to '12/30/1899' (default minimum date value in Access?). Validation Rules in Access for these fields do not need to specify this 'default' date fraction and the automatic migration also works, but constraints within MSSQL need to explicitly include this date. Like: (([start_time]>='12/30/1899 6:30:0' AND [start_time]<='12/30/1899 18:0:0' OR [start_time] IS NULL))
 Time-only fields are only actively used in table art_clinic_obs for the fields start_time and end_time and defined for table htc_site_obs which doesn't have any records.
 
-### htc_person_obs.pt_passed_last_Q
-
-New field, for old records the entry is NULL, yet the Required constraints is set. Access allows this inconsistency, but MSSQL denies import. Setting all NULL fields to default 9 (blank).
-
-DoCmd.RunSQL "UPDATE htc_person_obs SET [pt_passed_last_Q]=9 WHERE [pt_passed_last_Q] IS NULL;
-
-### Sync errors due to syntax errors
-
-* Incorrect syntax near '>': art_clinic_obs
-    * Change validation rule for start time to: (Between #6:30:00 AM# And #6:00:00 PM#) Or Is Null
-    * Change validation rule for end time to: (Between #8:30:00 AM# And #11:30:00 PM#) Or Is Null
-* Same issue with htc_site_obs; however **Action Item:** nothing, as table to be removed anyways
-
-TODO: Doesn't seem to work anymore, for any of the date between validations: visit_date, start_time, end_time, car_odo
-
-* Incorrect syntax near the keyword 'like': htc_person 
-    * Validation for field email contains the word/function Like. SSMA can't parse this expression.
-    * Replace validation prior of migration from 
-```
-Is Null Or ((Like "*?@?*.?*") And (Not Like "*[ ,;]*"))
-```
-to
-```
-Is Null Or Is Not Null
-```
-and after migration modify constraint on MSSQL for email to
-```
-[email] IS NULL OR ([email] LIKE '%_@_%_._%' AND [email] NOT LIKE '%[ ,;]%')
-```
-
-### Cascading deletes
-
-deactivate 'Cascade Delete Related Records' and 'Cascade Update related fields' due to self-referencing/recursive relationship for:
-* art_person.DeDuplicate_ID (from art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A})
-* concept.concept_ID_parent (from concept${797EFA0C-4CD6-4601-B124-310D2D66237C})
-* htc_person.deduplicate_ID (from htc_person${0D7B2B81-B2F1-41D5-A00D-E9F2FAEA4A08})
- 
-More infos: [[http://dba.stackexchange.com/questions/100493/why-cant-we-have-multiple-cascade-paths]]
-
- Errors: Introducing FOREIGN KEY constraint 'art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
-Could not create constraint or index. See previous errors.
-Synchronization error: Introducing FOREIGN KEY constraint 'art_person${8815F8E7-D7C2-4B0F-A7DF-ABC5CADC702A}' on table 'art_person' may cause cycles or multiple cascade paths. Specify ON DELETE NO ACTION or ON UPDATE NO ACTION, or modify other FOREIGN KEY constraints.
-Could not create constraint or index. See previous errors. On: HIVData6.dbo.[art_person]
-
-### htc_site_obs art_clinic_obs
-
-Validation rule for visit date: (Between #6/1/2004# And Now()) Or Is Null
-
-Now() problematic
-
 ### Unusual data
 
 * psm_dist_item: Some very low numbers with min of -53992676 for ZCH
@@ -608,8 +495,3 @@ Now() problematic
 
 **Action Item:** to be followed up with PSM (not just to 50.000.000, but also the ones in the range of million).
 
-### Add create/update user/timestamp to obs
-
-For storage and performance considerations the table obs doesn't have the default fields for create/update  user/timestamp. As within MSSQL these considerations shouldn't be relevant (anymore), for consistency reasons it makes sense to now add these fields to the obs table.
-
-**Action Item:** add them to table
