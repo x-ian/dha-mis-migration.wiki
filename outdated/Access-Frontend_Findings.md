@@ -15,14 +15,6 @@ Unable to document Query 'art_clinic_obs_drug_set'. Continue?
 
 ## Analyse frontend
 
-### Open Datasheet in Excel
-
-External Data - Export to Excel spreadsheet - Export data with formatting & Open destination file
-
-In Excel mark all (hitting CTRL-A or clicking top left cell) and hit 'Wrap text' in Ribbon bar twice.
-
-It is possible to save these export steps, but stupiditly requires an absolute path (with therefore most likely the username in it). Thus making this less applicable for different computers and users. Additionally the saved export didn't automatically open Excel (but maybe I  made a mistake while testing).
-
 ### Invalid queries
 
 to be removed?:

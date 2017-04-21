@@ -58,6 +58,16 @@ ODBC Drivers can be configured in multiple ways through the Windows Control Pane
 
 ### Debugging/profiling/tracing
 
+#### Tools for speed evaluation
+
+* ODBC logging for ODBC connection on local frontend system
+* MSSQL Server Profiler (e.g. accessible via SSMS menu Tools). Can also be used to dig closer to the source of a generic ODBC fail error message from within Access. If the problematic statement is found in the log, it can be copy/pasted into a query windows, executed and then (hopefully) receive better diagnostic information. (https://docs.microsoft.com/en-us/sql/tools/sql-server-profiler/start-sql-server-profiler, https://msdn.microsoft.com/en-us/library/ff650699.aspx)
+* MSSQL Activity Monitor for a database engine (accessible via SSMS context menu on database engine, Recent expensive queries)
+* MSSQL Index analyse [[http://blog.sqlauthority.com/2011/01/03/sql-server-2008-missing-index-script-download/]] [[https://technet.microsoft.com/en-us/library/jj128029.aspx]] [[https://www.mssqltips.com/sqlservertutorial/256/discovering-unused-indexes/]]
+* Automated execution of Access query execution of as many param-less queries as possible (where possible replace parameters of queries with hardcoded test values)
+* Profile Access Frontend runtime with self-written VBA code (via profiler/* modules)
+* External MSSQL profiler SqlExpress (https://expressprofiler.codeplex.com/)
+
 #### SQL Server Profiler 
 
 Traces every interaction with MSSQL, e.g. also all ODBC calls from Access. Access uses a variety of different access approaches, so it might not always be obvious how a request from Access is mapped to SQL. Either through parameterized queries, direct SQL statements or stored procedures (e.g. for paging). The duration of each interaction is included in the trace, so 
