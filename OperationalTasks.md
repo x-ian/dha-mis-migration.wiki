@@ -2,11 +2,13 @@
 
 ### MS SQL Server 2014
 
-* Install SqlExpress & SQL Server Management Studio
+* Install SqlExpress & SQL Server Management Studio (SSMS)
 * Install Service Pack 2 for SQL Server
 * Run Windows Update
 * Activate TCP/IP protocol via Config Manager
 * Verify that under Server properties SQL Server and Win Auth mode are both activated
+
+Most configurational activities can be performed through SSMS. This doesn't need to run on the local server installation (e.g. via Remote Desktop), but can also be used to remotely connect to the server instance.
 
 MSSQL (Enterprise) without a license installs as a trial version. Full features for 180 days; afterwards most likely falls back to 'emergency mode'. Current MSSQL Enterprise version expires around end of June. Check how  many days remaining:
 ```sql
@@ -29,14 +31,13 @@ GO
 
 MSSQL Editions and restrictions ([[https://docs.microsoft.com/en-us/sql/sql-server/editions-and-supported-features-for-sql-server-2016#Anchor_0]]). Express is mostly limited to 1 CPU socket or 4 cores, 1 GB RAM, and 10 GB database size (unclear if file size or aggregated data limit).
 
-
 Enable sa account with remote access: [[http://superuser.com/questions/730994/default-sa-password-of-sql-server-automatically-installed-by-sharepoint-server-2]]
 
 ### Windows 
 
 Office 2016 doesn't support Windows XP.
 
-Windows 7 License: According to most sources besides the notifications there is no other negative impact of using a non-genuine Windows version. Nevertheless the Access Runtime doesn't install one these machines (tested with 2). Maybe the Access runtime is also seen as a Windows Optional component / update, which also isn't properly working with a non-licensed version.
+Windows 7 License: According to most sources besides the notifications there is no other negative impact of using a non-genuine Windows version. Nevertheless the Access Runtime doesn't install on these machines (tested with 2). Maybe the Access runtime is also seen as a Windows Optional component / update, which also isn't properly working with a non-licensed version.
 
 ### MS Access & MS Access Runtime environment
 
@@ -54,53 +55,41 @@ ODBC Drivers can be configured in multiple ways through the Windows Control Pane
 
 ### Active Directory
 
+The MSSQL ODBC driver can either use username/password to authenticate directly against MSSQL users, or delegate the authentication towards Active Directory. With Activate Directory no additional username/password is require beyond a valid AD domain user on the local workstation. Windows, AD and MSSQL negotiate the permissions in the background. As of now every valid Domain user is granted (admin) access to the DB. Breaking this further down into different AD groups is possible.
+
 ## Operational Tasks
 
 ### Debugging/profiling/tracing
 
-#### Tools for speed evaluation
-
 * ODBC logging for ODBC connection on local frontend system
+    * via ODBC Control Panel Applet; might require a restart of Access
+* External MSSQL profiler SqlExpress (https://expressprofiler.codeplex.com/)
 * MSSQL Server Profiler (e.g. accessible via SSMS menu Tools). Can also be used to dig closer to the source of a generic ODBC fail error message from within Access. If the problematic statement is found in the log, it can be copy/pasted into a query windows, executed and then (hopefully) receive better diagnostic information. (https://docs.microsoft.com/en-us/sql/tools/sql-server-profiler/start-sql-server-profiler, https://msdn.microsoft.com/en-us/library/ff650699.aspx)
 * MSSQL Activity Monitor for a database engine (accessible via SSMS context menu on database engine, Recent expensive queries)
 * MSSQL Index analyse [[http://blog.sqlauthority.com/2011/01/03/sql-server-2008-missing-index-script-download/]] [[https://technet.microsoft.com/en-us/library/jj128029.aspx]] [[https://www.mssqltips.com/sqlservertutorial/256/discovering-unused-indexes/]]
 * Automated execution of Access query execution of as many param-less queries as possible (where possible replace parameters of queries with hardcoded test values)
 * Profile Access Frontend runtime with self-written VBA code (via profiler/* modules)
-* External MSSQL profiler SqlExpress (https://expressprofiler.codeplex.com/)
-
-#### SQL Server Profiler 
-
-Traces every interaction with MSSQL, e.g. also all ODBC calls from Access. Access uses a variety of different access approaches, so it might not always be obvious how a request from Access is mapped to SQL. Either through parameterized queries, direct SQL statements or stored procedures (e.g. for paging). The duration of each interaction is included in the trace, so 
-
-#### SMSS Activity Monitor
-
-
-#### ODBC Tracing
-
-* Via ODBC Control Panel Applet
-* Requires restart of Access?
-
-#### Windows Performance Monitor
-
-Useful Stats:
-
-* CPU usage
-* Network Interface bandwidth
-* Network Interface bytes/sec send
-* Network Interface bytes/sec receive
+* Windows Performance Monitor; useful Stats incl
+    * CPU usage
+    * Network Interface bandwidth
+    * Network Interface bytes/sec send
+    * Network Interface bytes/sec receive
 
 ### Backup & Restore
 
-Manual backup
-
-Automated backup
+Manual backup can be invoked through SSMS:
+```sql
 BACKUP DATABASE [HIVData-test] TO  DISK = N'd:\MSSQLBackup\HIVData-test.bak' 
 WITH NOFORMAT, INIT,  NAME = N'HIVData-test Backup', SKIP, NOREWIND, NOUNLOAD,  STATS = 10
+```
 
+An Automated backup is set up with this SQL Server Agent Job:
+```
 DECLARE @BackupFileName varchar(100)
 SET @BackupFileName = 'e:\art_db_bkp\MSSQL-HIVData-Backups\HIVData-live_' + REPLACE(REPLACE(REPLACE(CONVERT(varchar,GETDATE(), 20),'-',''),':',''),' ','') + '.BAK'
 BACKUP DATABASE [HIVData-live] TO DISK=@BackupFileName
 WITH NOFORMAT, INIT, COMPRESSION,  NAME = N'HIVData-live Backup', SKIP, NOREWIND, NOUNLOAD,  STATS = 10
+```
 
 (requires proper permissions for MSSQL Service, so far simply added full access for Everyone)
 
@@ -112,10 +101,24 @@ SQL Server Agent needs to run automatically at startup. If not, then check http:
 
 ### User admin
 
+Adding a new user requires a few steps:
+1 An AD user as part of the Domain Users group
+1 A mapping for this user in the local DHA-MIS table map_users to map from the AD username (e.g. cneumann) to a DHA-MIS 'user' (e.g. chrneu) (used for the columns CreateUser and UpdateUser).
+
+This mapping can also be used to map local MSSQL users to valid DHA-MIS users.
+
 ### Deployment/releasing
+
+As of now only the frontend are (manually) versioned by adding a new row into the local version table. Tagging/labeling old versions by specifying the versioon number in file name of the binary Access database is done manually. 
+
+Additionally there is also no versioning of the backend database.
 
 ### Version control
 
 Potential solution: [[http://stackoverflow.com/questions/187506/how-do-you-use-version-control-with-access-development]]
 
 ### Offline deployment
+
+A (full) backup file can be restored on another machine. As long as the DB size is below 10 GB, it can also be restored on a MSSQL Express installation. However: Double-verify the destination target for the restore, because as a default the name of the source for the backup is taken. E.g. when creating a backup of the HIVData-live instance, a restore defaults back to HIVData-live. This could potentially overwrite the current live database. 
+
+So a lightweight MSSQL Express installation on a workstation could be used as a development environment as well as an offline scenario, e.g. for presentations.

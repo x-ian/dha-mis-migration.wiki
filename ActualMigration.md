@@ -53,6 +53,8 @@ SELECT system_user;
 
 Create/import VBA module RelinkTables. This will allow the user to change the backend, e.g. from live to test. This will also (re-)link all tables and views from MSSQL as listed in the RelinkTables.main_RelinkTables procedure.
 
+Change expression of field 'LinkPath' above Change DB Backend to '=IIf(IsLiveDatabase()=True,"Live data","Offline data")'
+
 ### Field properties / ReapplyFieldProperties
 
 Create/import VBA module ReapplyFieldProperties
@@ -160,6 +162,48 @@ Private Sub Form_AfterInsert()
 End Sub
 ```
 
+### Queries
+
+#### concept_app
+
+Imports with .* from concept_live. But local table structure doesn't (and shouldn't!) have SSMA Timestamp. Replace the .* in Query definition with every single column except SSMA.
+
+#### concept_set_app
+
+Similar to concept_app
+
+#### obs_set_tmptbl_de_update
+
+* Is used to update (Frontend) local temporary Access tables that collect data points for an already entered cohort report of one facility.
+* Only contains around 1500 rows, but is updated from 15 million obs and 400000 obs_dimensions.
+* Inner joins 2 local and 2 linked tables (obs, obs_dimensions) together
+* Takes much longer with MSSQL (not measured, but maybe 4x slower); now around 10 seconds
+* SQL Profiler shows, that for one invocation a few 1000 ODBC calls are executed.
+* Assumption (without full confirmation): 
+    * Nested inner joins prevent query parser from collecting 1500 joined records from MSSQL first and then invoking the update operation. Instead for every update a new request (maybe more precisely a reposition of the cursor) is invoked on MSSQL.
+	* Or Access doesn't understand that the parameter (art_clinic_obs_v8.ID) to filter out the majority of records () can also be applied to the obs and obs_dimensions join and need to pull the complete result of the join (15 million records) before it can filter the records.
+
+Optimization attempts:
+
+1 Passthrough queries not possible due to local tables. Also passthrough queries can not be parameterized (as stupid as this sounds)
+1 Server-side view between obs and obs_dimensions
+    * Very fast, but when used within the update query with the local tables a message 'Operation must use an updatable query' appears. Even though the records from the view are only used as a source to update a local table (also stupid, but true)
+1 'Outsourcing' of the join between obs and obs_dimensions in a dedicated select query in Access. When used standalone (not within the update query), it is also very fast. However when used in the update query, performance goes back to MSSQL slow speed.
+1. Separating the select from update query between obs and obs_dimensions with the same parameter as the update query  ((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]). This appears to give Access the hint to first properly filter the obs and obs_dimensions join and then use the result for the update operation, hence back to Access-only fast execution time.
+
+obs_set_tmptbl_de_update_BASE: 
+```sql
+SELECT obs.ID, obs.obs_dimensions_ID, obs.data_element, obs.data_value, obs_dimensions.art_clinic_obs_id, obs_dimensions.period_report, obs_dimensions.sub_group, obs_dimensions.User, obs_dimensions.TimeStamp
+FROM obs INNER JOIN obs_dimensions ON obs.obs_dimensions_ID = obs_dimensions.ID
+WHERE (((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
+```
+
+obs_set_tmptbl_de_update: 
+```sql
+UPDATE obs_dim_set_tmptbl INNER JOIN (obs_set_tmptbl INNER JOIN obs_set_tmptbl_de_update_BASE ON obs_set_tmptbl.data_element = obs_set_tmptbl_de_update_BASE.data_element) ON (obs_dim_set_tmptbl.ID = obs_set_tmptbl.obs_dim_set_tmptbl_ID) AND (obs_dim_set_tmptbl.sub_group = obs_set_tmptbl_de_update_BASE.sub_group) AND (obs_dim_set_tmptbl.period_report = obs_set_tmptbl_de_update_BASE.period_report) SET obs_set_tmptbl.data_value_tmp = obs.data_value
+WHERE (((obs_set_tmptbl_de_update_BASE.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
+```
+
 ## Analyse Frontend
 
 Create new .accdb file and import every Access object from old .mdb.
@@ -181,12 +225,7 @@ Change code of Form_psm_relocate_relo.Command42_Click to "Set Rs = Qd.OpenRecord
 
 Form_psm_relo_transact.Form_Activate and Form_psm_relocate_relo.Form_Load
 
-Replace Line of GetLinkedDbName with ```If Not IsLiveDatabase("psm_relocate") Then```, remove PubFunctions.GetLinkedDbName and add:
-```
-Public Function IsLiveDatabase(TableName As String)
-    IsLiveDatabase = True
-End Function
-```
+Replace Line of GetLinkedDbName with ```If Not IsLiveDatabase() Then``` and remove PubFunctions.GetLinkedDbName (Function IsLiveDatabase is included in module RelinkTables).
 
 ### psm_relocate_subform expiry_date_AfterUpdate
 
@@ -454,6 +493,61 @@ End Sub
 ```
 
 ### Queries
+
+#### psm_distribution_list
+
+Lookup columns don't work. Recreate query by copy/pasting SQL and then adjust formats and captions manually. But don not change the Region, Zone, and Site captions as this breaks their lookup columns again.
+
+#### psm_rule_supply_batch
+
+Button Review quantification rules of Stock management invokes map_regimen_supply_openfrm_Click. This calls the  query psm_rule_dim_de_list_tbl (which is created by psm_rule_dim_de_list_mktbl) and then loads the various elements of the form psm_rule_supply_batch. E.g. query psm_rule_supply_batch and supply_item_label (for combobox supply item id).
+
+Order by (Form properties) Lookup_supply__item__ID.supply_item_label somehow (?) refers to Combobox supply_item_id and its underlying query supply_item_label. This links the label concept multiple times together and Access seems to combine this query with the underlying rowsource query psm_rule_supply_batch. This query combination leads to a couple of 'multi-part identifiers could not be bound' error (see below for more details).
+
+TODO and TO CHECK: For now the order by expression is simply removed as it is unclear anyways what it is supposed to do.
+
+Maybe a possible solution is to outsource supply_item)label to a MSSQL view. 
+
+supply_item_label_base (MSSQL version):
+```sql
+SELECT supply_item.ID, concat(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')') AS supply_item_label, concept_3.concept_name AS pack_type_label, concept_4.concept_name AS inventory_unit_label, supply_item.paed_form
+FROM concept INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
+ORDER BY concat(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')'); 
+```
+
+supply_item_label:
+```sql
+SELECT supply_item_label_base.ID, supply_item_label_base.supply_item_label, supply_item_label_base.pack_type_label, supply_item_label_base.inventory_unit_label, supply_item_label_base.paed_form
+FROM supply_item_label_base
+ORDER BY supply_item_label_base.supply_item_label;
+```
+
+For reference purpose this is the query send the the server:
+```sql
+SELECT "dbo"."psm_dist_round"."ID","dbo"."psm_dist_batch"."ID","dbo"."map_regimen_supply"."ID","concept_3"."concept_name" ,
+"dbo"."concept"."concept_name" ,"dbo"."supply_item"."strength" ,"dbo"."supply_item"."pack_size" ,
+"concept_2"."concept_name" ,"dbo"."concept"."ID","dbo"."supply_item"."ID","concept_1"."ID","concept_2"."ID",
+"concept_3"."ID","concept_4"."ID" 
+FROM "dbo"."psm_dist_round","dbo"."psm_dist_batch","dbo"."concept",
+"dbo"."concept" "concept_1","dbo"."concept" "concept_2","dbo"."concept" "concept_3","dbo"."concept" "concept_4",
+{oj "dbo"."map_regimen_supply" 
+LEFT OUTER JOIN "dbo"."supply_item" ON (("dbo"."map_regimen_supply"."supply_item_ID" = "dbo"."supply_item"."ID" ) 
+AND ((((("dbo"."concept"."ID" = "dbo"."supply_item"."item" ) AND ("dbo"."supply_item"."presentation" = "concept_1"."ID" ) ) 
+AND ("dbo"."supply_item"."pack_unit" = "concept_2"."ID" ) ) AND ("dbo"."supply_item"."pack_type" = "concept_3"."ID" ) ) 
+AND ("dbo"."supply_item"."inventory_unit" = "concept_4"."ID" ) ) ) }
+WHERE ((("dbo"."psm_dist_round"."dist_round" =  ? ) 
+AND ("dbo"."psm_dist_round"."ID" = "dbo"."psm_dist_batch"."psm_dist_round_id" ) ) 
+AND ("dbo"."psm_dist_batch"."supply_item_ID" = "dbo"."map_regimen_supply"."supply_item_ID" ) )
+```
+
+And these are the errors messages from MSSQL:
+```
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "dbo.concept.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_1.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_2.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_3.ID" could not be bound. (4104) 
+DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_4.ID" could not be bound. (4104) 
+```
 
 #### report_tb_ks_oc_cm_quart
 
@@ -1052,6 +1146,15 @@ MSSQL Backend:
 Compare results:
 
 1. Use a file diff (e.g. WinMerge under Windows) to search for (relevant) differences
+
+### Process for Speed analysis
+
+run CsvQueryDump for both backends
+import & save into XLS
+import both into access
+query link based on field 3 (name), ideally incl. autonumber
+copy&paste result back to XLS
+change number decimal from . to , (for bloody german XLS)
 
 ### Query dependencies visualiztation
 

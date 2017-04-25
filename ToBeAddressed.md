@@ -1,12 +1,4 @@
 
-## Process for Speed analysis
-
-run CsvQueryDump for both backends
-import & save into XLS
-import both into access
-query link based on field 3 (name), ideally incl. autonumber
-copy&paste result back to XLS
-change number decimal from . to , (for bloody german XLS)
 
 ## Admin Frontend
 
@@ -14,234 +6,17 @@ change number decimal from . to , (for bloody german XLS)
 
 Unsure at the same time a new concept_set with new concepts can be created. If yes, it might fail because of different ID generation.
 
-
 ## Data Entry: Outstanding, untested, ...
 
 ### DE Invalid queries
 
 * art_clinic_obs_drug_set
 
-
 ### Form_htc_provider_obs htc_prov_id_AfterUpdate
 
 ### Form_obs_dim_set.form_section_select_AfterUpdate
 
-Comment requery line to avoid the weird runtime error 2485. Unclear if not invoking this requery has any other negative side effect.
-
-#### art_person_deduplicate (select query) 
-
-works with recent setup and versions
-
-used in:
-
-* art_sched_person
-* art_staff
-* art_staff_obs
-
-Issues: Syntax Errors with "identifier not converted (4); View definition contains 2 Format and 2 Iif statements"
-
-Solution: Create a view with this definition:
-```sql
-USE [HIVData]
-GO
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE VIEW [dbo].[art_person_deduplicate]
-AS 
-SELECT TOP 9223372036854775807 WITH TIES   
-  art_person.ID, 
-  CONCAT(art_person_1.NameLast, ' ', art_person_1.NameFirst, ', ', art_person_1.Position, ' (' + art_person_1.phone + ')', IIf(art_person.ID<>art_person.DeDuplicate_ID, ' (VOIDED)', '')) AS person, 
-  art_person.DeDuplicate_ID
-FROM art_person 
-  INNER JOIN art_person AS art_person_1 ON art_person.DeDuplicate_ID = art_person_1.ID
-ORDER BY Person;
-GO
-```
-
-TODO: There is no immediate replacement for the FORMAT function used in Access; formatting is not done for now. One solution is to manually split the phone string into its subcomponents and add/concat spaces in between.
-
-#### hdepartment_name (select query) 
-
-works with recent setup and versions
-
-used in:
-
-	* psm_relocate (fields hdepartment_id_send and hdepartment_id_recv)
-
-Issue: Error at "identifier not converted (2); Query definition contains a Trim and an Iif statement"
-
-Solution: Create a view with this definition
-```sql
-USE [HIVData]
-GO
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE VIEW [dbo].[hdepartment_name]
-AS 
-SELECT TOP 9223372036854775807 WITH TIES   
-  code_hdepartment.ID,
-  CONCAT(
-    LTRIM(RTRIM(
-      CONCAT(
-	    [hfacility_name], 
-	    ' ', 
-	    IIf([hservice]=294,[name_healthdept],'')
-	  )
-    )),
-    ' (', 
-    concept_hservice.concept_name, 
-    '), ',
-    concept_district.concept_name
-  ) AS SiteName
-FROM (concept AS concept_district 
-  INNER JOIN code_hfacility ON concept_district.ID = code_hfacility.district) 
-  INNER JOIN (code_hdepartment 
-  INNER JOIN concept AS concept_hservice ON code_hdepartment.hservice = concept_hservice.ID) 
-  ON code_hfacility.ID = code_hdepartment.hfacility_id
-ORDER BY SiteName;
-```
-
-#### supply_item_label (select query) 
-
-works with recent versions
-
-used in:
-
-* art_drug_stocks
-* map_regimen_supply
-* map_supply_item_cms_code
-* supply_item_ID
-* psm_dist_batch
-* psm_DL_item
-* psm_relocate
-* psm_relocate_old
-* psm_ro_item
-* psm_stock_report
-* supply_item_set
-
-Issues:
-
-* Warning: "View columns with same name (concept_3.concept_name and concept_4.concept_name)." Every column in MSSQL views needs to have an unique name.
-* With automatic migration the resulting view on MSSQL can not be used leading to a "Unable to open view in MSSQL: Msg 245, Level 16, State 1, Line 2; Conversion failed when converting the varchar value ')' to data type smallint."
-
-Solution: Create view with following definition
-```sql
-USE [HIVData]
-GO
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE VIEW [dbo].[supply_item_label]
-AS 
-SELECT TOP 9223372036854775807 WITH TIES
-  supply_item.ID, 
-  CONCAT(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')') AS supply_item_label, 
-  concept_3.concept_name as concept_3_name, 
-  concept_4.concept_name as concept_4_name
-FROM concept 
-INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) 
-INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) 
-INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
-ORDER BY supply_item_label;
-```
-
-
-### Query optimizations
-
-#### concept_app
-
-Imports with .* from concept_live. But local table structure doesn't (and shouldn't!) have SSMA Timestamp. Replace the .* in Query definition with every single column except SSMA.
-
-#### concept_set_app
-
-Similar to concept_app
-
-#### obs_set_tmptbl_de_update
-
-* Is used to update (Frontend) local temporary Access tables that collect data points for an already entered cohort report of one facility.
-* Only contains around 1500 rows, but is updated from 15 million obs and 400000 obs_dimensions.
-* Inner joins 2 local and 2 linked tables (obs, obs_dimensions) together
-* Takes much longer with MSSQL (not measured, but maybe 4x slower); now around 10 seconds
-* SQL Profiler shows, that for one invocation a few 1000 ODBC calls are executed.
-* Assumption (without full confirmation): 
-    * Nested inner joins prevent query parser from collecting 1500 joined records from MSSQL first and then invoking the update operation. Instead for every update a new request (maybe more precisely a reposition of the cursor) is invoked on MSSQL.
-	* Or Access doesn't understand that the parameter (art_clinic_obs_v8.ID) to filter out the majority of records () can also be applied to the obs and obs_dimensions join and need to pull the complete result of the join (15 million records) before it can filter the records.
-
-Optimization attempts:
-
-1 Passthrough queries not possible due to local tables. Also passthrough queries can not be parameterized (as stupid as this sounds)
-1 Server-side view between obs and obs_dimensions
-    * Very fast, but when used within the update query with the local tables a message 'Operation must use an updatable query' appears. Even though the records from the view are only used as a source to update a local table (also stupid, but true)
-1 'Outsourcing' of the join between obs and obs_dimensions in a dedicated select query in Access. When used standalone (not within the update query), it is also very fast. However when used in the update query, performance goes back to MSSQL slow speed.
-1. Separating the select from update query between obs and obs_dimensions with the same parameter as the update query  ((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]). This appears to give Access the hint to first properly filter the obs and obs_dimensions join and then use the result for the update operation, hence back to Access-only fast execution time.
-
-obs_set_tmptbl_de_update_BASE: 
-```sql
-SELECT obs.ID, obs.obs_dimensions_ID, obs.data_element, obs.data_value, obs_dimensions.art_clinic_obs_id, obs_dimensions.period_report, obs_dimensions.sub_group, obs_dimensions.User, obs_dimensions.TimeStamp
-FROM obs INNER JOIN obs_dimensions ON obs.obs_dimensions_ID = obs_dimensions.ID
-WHERE (((obs_dimensions.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
-```
-
-obs_set_tmptbl_de_update: 
-```sql
-UPDATE obs_dim_set_tmptbl INNER JOIN (obs_set_tmptbl INNER JOIN obs_set_tmptbl_de_update_BASE ON obs_set_tmptbl.data_element = obs_set_tmptbl_de_update_BASE.data_element) ON (obs_dim_set_tmptbl.ID = obs_set_tmptbl.obs_dim_set_tmptbl_ID) AND (obs_dim_set_tmptbl.sub_group = obs_set_tmptbl_de_update_BASE.sub_group) AND (obs_dim_set_tmptbl.period_report = obs_set_tmptbl_de_update_BASE.period_report) SET obs_set_tmptbl.data_value_tmp = obs.data_value
-WHERE (((obs_set_tmptbl_de_update_BASE.art_clinic_obs_id)=[Forms]![art_clinic_obs_v8]![ID]));
-```
-
-#### data_entry_stats_page3
-
-To be revalidated: Doesn't appear to be 'significantly too slow' anymore.
-
-Using complex/aggregate functions and complex-ish join with GROUP BY and HAVING clause while using parameters (year and quarter). Access pulls a bigger resultset and applies the functions and aggregation locally. This leads to a lot of data. 12 million rows by the simple join, without any filter and aggregation, 2600 rows for the aggregated resultset being then finally filtered down to the 200 records for one year and quarter.
-
-Solution:
-Temporarily hard-coding parameters into select statement and changing the Access functions to MSSQL replacements shows that the query runs (fast enough) on the server. TODO: Validate call in Access query with FIRST('3') changed to fixed '3'. 
-
-```sql
-
-TODO: CAST shouldnt be needed anymore, test with removing it.
-
-SELECT        dbo.obs_dimensions.[User], CAST(dbo.obs_dimensions.TimeStamp AS date) AS EntryDate, COUNT(dbo.obs.ID) AS DataElements, 
-                         MIN(CAST(dbo.obs_dimensions.TimeStamp AS time)) AS EntryStart, MAX(CAST(dbo.obs_dimensions.TimeStamp AS time)) AS EntryStop, '3' AS Page, 
-                         dbo.code_year_quarter.year, dbo.code_year_quarter.quarter
-FROM            dbo.code_year_quarter INNER JOIN
-                         dbo.art_clinic_obs INNER JOIN
-                         dbo.obs_dimensions ON dbo.art_clinic_obs.ID = dbo.obs_dimensions.art_clinic_obs_id INNER JOIN
-                         dbo.obs ON dbo.obs_dimensions.ID = dbo.obs.obs_dimensions_ID ON dbo.code_year_quarter.ID = dbo.art_clinic_obs.year_quarter_id
-GROUP BY dbo.obs_dimensions.[User], CAST(dbo.obs_dimensions.TimeStamp AS date), dbo.code_year_quarter.year, dbo.code_year_quarter.quarter
-```
-
-Moving this query into a dedicated view (e.g. view_data_entry_stats_page3) and (re-) linking it in Access makes the whole dataset accessible (note that the columns User, EntryDate, year, quarter needs to be specified as unique index columns during linking). Now an Access select query can use this view (Access sees it as an 'ordinary table') and parameters for year ad quarter can be added.
-
-Note: There seems to be a bug in SSMS which leads to an error when using the query designer with above definition ([[https://connect.microsoft.com/SQLServer/feedback/details/587490/cannot-call-methods-on-date]])
-
-data_entry_stats_page3_OPTIMIZED
-```sql
-SELECT view_data_entry_stats_page3.User, view_data_entry_stats_page3.EntryDate, view_data_entry_stats_page3.DataElements, view_data_entry_stats_page3.EntryStart, view_data_entry_stats_page3.EntryStop, view_data_entry_stats_page3.Page, view_data_entry_stats_page3.Year, view_data_entry_stats_page3.Quarter
-FROM view_data_entry_stats_page3
-WHERE (((view_data_entry_stats_page3.Year)=[Enter year]) AND ((view_data_entry_stats_page3.Quarter)=[Enter quarter]))
-ORDER BY view_data_entry_stats_page3.User DESC;
-```
-
-Note that times are displayed/formatted differently. Might cause troubles in additional UNIONS or reports.
-
-Other attempts (just for documentary purpose):
-1 However MSSQL views are static in the sense that they can not be parameterized. Typically a client queries the view with an additional WHERE clause to filter the results. But in this case the data of the query is not static (or can be filtered by a simple WHERE clause), but changes depending on the aggregate/HAVING function. Hence moving the query to the server doesn't work.
-1. A SQL Passthrough query also doesn't work, as they can not be defined with parameters. Access simply passes them as they are to MSSQL without any additional processing. 
-1. One way out could be to create custom stored procedures or inline table value / user defined ([[UDF][https://msdn.microsoft.com/en-us/library/ms186755.aspx]])) functions within MSSQL; similar to [[http://stackoverflow.com/questions/1687279/can-we-pass-parameter-to-a-view-in-sql]]. This might allow to move the data processing to the server, but also increases the complexity (and potentially reduces usability as now the table/view might not be accessible as 'ordinary' tables/views). Maybe best examples found [[here][http://stackoverflow.com/a/11504933]] or [[here][http://stackoverflow.com/a/31143937]]. But most likely still doesn't seamlessly work as now the function call needs to be passed to MSSQL from Access (as in SELECT FROM my_function_name(my_parameter)) and this doesn't work with SQL Passthrough queries.
-1. Dynamically generate the SQL for the SQL Passthrough query based on the current parameters needed from VBA. Unsure how this would be used in reports or the like 'above'.
-1. Rewrite of logic possible? Is always the previous quarter used for data entry stats? If yes, then maybe the parameters could simply be calculated based on current day.
-
-#### RecordSource of Form art_drug_stocks_supply_item
-
-* 'Inline' SQL, no dedicated query
-* Appears to be 2 or 3 times slower with MSSQL
-* Contains multiple INNER JOINS and one LEFT join
+Comment requery line to avoid the weird runtime error 2485. Unclear if not invoking this requery has any other negative side effect. Maybe it has something to do with Debug settings (e.g. Break on all errors)???
 
 ## Supervision analysis: Outstanding, unknown, untested, unclear
 
@@ -415,9 +190,6 @@ WHERE (((supply_item.void)=0));
 
 ```
 
-##### psm_relo_site_base
-
-
 
 ##### code_hdepartment_spokehub
 
@@ -463,64 +235,6 @@ SELECT code_hdepartment_hub.hdepartment_hub_id, code_hdepartment_spoke.site_name
 FROM dbo_view_code_hdepartment_hub_spoke AS code_hdepartment_spoke LEFT JOIN dbo_view_code_hdepartment_hub_spoke AS code_hdepartment_hub ON code_hdepartment_spoke.hdepartment_hub_id = code_hdepartment_hub.hdepartment_ID;
 ```
 
-##### psm_rule_supply_batch
-
-TODO: Somehow this doesn't seem to be the full story. Failing to work now again. Unclear what and when it works and when not. In this particular case a workaround is to change the query supply_item_label_base from below to a SQL passthrough query. Code also given below.
-
-Button Review quantification rules of Stock management invokes map_regimen_supply_openfrm_Click. This calls the  query psm_rule_dim_de_list_tbl (which is created by psm_rule_dim_de_list_mktbl) and then loads the various elements of the form psm_rule_supply_batch. E.g. query psm_rule_supply_batch and supply_item_label (for combobox supply item id).
-
-Access implicitly combines these various configured datasources/queries to send one SQL query to MSSQL. It appears as if Access combines implicit and explicit joins (or maybe doesn't restructure the queries, but simply 'throws' them into the query execution). But unlike Access MSSQL adheres to the SQL standard and doesn't fully support this syntax of Access. In addition here the same table is joined multiple times. Hence the query fails with some errors (like 'The multi-part identifier "dbo.concept.ID" could not be bound'). (Mixing implicit and explicit joins (http://stackoverflow.com/a/7314936))
-
-There doesn't seem to be a way in Access to change this query construction method. But in this case 'outsourcing' the query supply_item_label with its 4 joins to concept into its own subquery supply_item_label_base and expose/reuse its columns in the query supply_item_label avoids the big SQL query generated by the form psm_rule_supply_batch.
-
-supply_item_label_base (Access version):
-```sql
-SELECT supply_item.ID, concept.concept_name & " " & [strength] & " " & concept_3.concept_name & " (" & [pack_size] & " " & concept_2.concept_name & ")" AS supply_item_label, concept_3.concept_name AS pack_type_label, concept_4.concept_name AS inventory_unit_label, supply_item.paed_form
-FROM concept INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
-ORDER BY concept.concept_name & " " & [strength] & " " & concept_3.concept_name & " (" & [pack_size] & " " & concept_2.concept_name & ")";
-```
-
-supply_item_label_base (MSSQL version):
-```sql
-SELECT supply_item.ID, concat(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')') AS supply_item_label, concept_3.concept_name AS pack_type_label, concept_4.concept_name AS inventory_unit_label, supply_item.paed_form
-FROM concept INNER JOIN ((((supply_item INNER JOIN concept AS concept_1 ON supply_item.presentation = concept_1.ID) INNER JOIN concept AS concept_2 ON supply_item.pack_unit = concept_2.ID) INNER JOIN concept AS concept_3 ON supply_item.pack_type = concept_3.ID) INNER JOIN concept AS concept_4 ON supply_item.inventory_unit = concept_4.ID) ON concept.ID = supply_item.item
-ORDER BY concat(concept.concept_name, ' ', [strength], ' ', concept_3.concept_name, ' (', [pack_size], ' ', concept_2.concept_name, ')'); 
-```
-
-supply_item_label:
-```sql
-SELECT supply_item_label_base.ID, supply_item_label_base.supply_item_label, supply_item_label_base.pack_type_label, supply_item_label_base.inventory_unit_label, supply_item_label_base.paed_form
-FROM supply_item_label_base
-ORDER BY supply_item_label_base.supply_item_label;
-```
-
-For reference purpose this is the query send the the server:
-```sql
-SELECT "dbo"."psm_dist_round"."ID","dbo"."psm_dist_batch"."ID","dbo"."map_regimen_supply"."ID","concept_3"."concept_name" ,
-"dbo"."concept"."concept_name" ,"dbo"."supply_item"."strength" ,"dbo"."supply_item"."pack_size" ,
-"concept_2"."concept_name" ,"dbo"."concept"."ID","dbo"."supply_item"."ID","concept_1"."ID","concept_2"."ID",
-"concept_3"."ID","concept_4"."ID" 
-FROM "dbo"."psm_dist_round","dbo"."psm_dist_batch","dbo"."concept",
-"dbo"."concept" "concept_1","dbo"."concept" "concept_2","dbo"."concept" "concept_3","dbo"."concept" "concept_4",
-{oj "dbo"."map_regimen_supply" 
-LEFT OUTER JOIN "dbo"."supply_item" ON (("dbo"."map_regimen_supply"."supply_item_ID" = "dbo"."supply_item"."ID" ) 
-AND ((((("dbo"."concept"."ID" = "dbo"."supply_item"."item" ) AND ("dbo"."supply_item"."presentation" = "concept_1"."ID" ) ) 
-AND ("dbo"."supply_item"."pack_unit" = "concept_2"."ID" ) ) AND ("dbo"."supply_item"."pack_type" = "concept_3"."ID" ) ) 
-AND ("dbo"."supply_item"."inventory_unit" = "concept_4"."ID" ) ) ) }
-WHERE ((("dbo"."psm_dist_round"."dist_round" =  ? ) 
-AND ("dbo"."psm_dist_round"."ID" = "dbo"."psm_dist_batch"."psm_dist_round_id" ) ) 
-AND ("dbo"."psm_dist_batch"."supply_item_ID" = "dbo"."map_regimen_supply"."supply_item_ID" ) )
-```
-
-And these are the errors messages from MSSQL:
-```
-DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "dbo.concept.ID" could not be bound. (4104) 
-DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_1.ID" could not be bound. (4104) 
-DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_2.ID" could not be bound. (4104) 
-DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_3.ID" could not be bound. (4104) 
-DIAG [37000] [Microsoft][ODBC Driver 11 for SQL Server][SQL Server]The multi-part identifier "concept_4.ID" could not be bound. (4104) 
-```
-
 ##### chk_surv_de_reg
 
 * Heterogeneous join between local table map_survival_cohost and remote tables art_clinic_obs, obs_dimensions, code_year_quarter
@@ -542,15 +256,6 @@ SELECT chk_surv_de_reg_base.Form_ID_prev, map_survival_cohort.year_quarter_id_re
 FROM obs_dimensions INNER JOIN chk_surv_de_reg_base ON obs_dimensions.art_clinic_obs_id = chk_surv_de_reg_base.Form_ID_prev
 WHERE (((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398));
 ```
-
-#### art_clinic_obs_odo
-
-no longer required
-
-change from 
-```ORDER BY art_sched_set.team, [visit_date] + [start_time];```
-to
-```ORDER BY art_sched_set.team, [visit_date], [start_time];```
 
 ### Obsolete queries
 
@@ -599,33 +304,6 @@ you tried to assign the null value to a variable that is not a variant datat typ
 Lock finalized list
 
 # copied
-
-
-### Queries in Backend DB
-
-Besides Lookup Column Select queries can't be referred from the frontends anyways. Appears that if they are required by the frontend, they are already duplicated there. And Lookup RowSources won't work for the UI with AutoDropdown boxes with (unmodified) linked tables.
-
-These queries have been confirmed to be historical:
-
-* Malaria_append_DL29: Database Documenter reports 'The MS Office Access database engine cannot find the input table or query 'NMCP_DL29_export'. Make sure it exists and that its name is spelled correctly.'
-* malaria_append_query
-* Malaria_append_query_DL30
-* DL30_sites_not_appended
-* malaria_dl30_appended
-* malaria_file
-
-These ones are not referred in lookup columns. If required by the frontend, they should already be duplicates of them there.
-
-* art_staff_obs_app (append query)
-* obs_dimension_append_query (append query)
-* ANC_New_Reg_validation (crosstab query)
-* summation_check_anc (select query): Database Documenter was unable to document query.
-* Merging_temp_table (select query) 
-
-**Action Item:** Remove queries of current backend DB altogether. 
-
-If in future, e.g. to import new Malaria list or other administrative purpose, temporary queries are required, they might either be moved to the Admin frontend or a new 'Backend-Frontend' Access DB with linked tables to MSSQL can be used. This also might make sense to continue using Access to quickly view data from the tables.
-
 
 
 ### psm_relocate unique index violation
@@ -709,6 +387,13 @@ FROM psm_dist_round
 WHERE ((Not ((psm_dist_round.dist_date) Between DateAdd("m",-1,Now()) And DateAdd("m",4,Now()))));
 ```
 
+#### Unusual data
+
+* psm_dist_item: Some very low numbers with min of -53992676 for ZCH
+* psm_dist_item: Some very high numbers with max of 54001108 for Pirimiti Health Centre
+
+**Action Item:** to be followed up with PSM (not just to 50.000.000, but also the ones in the range of million).
+
 ### Datatype Date/Time
 
 Per default project setting the SMAA converts the Access Date/Time into the SQL type datetime2. In MSSQL datetime2 was introduced to be SQL-compliant and increases both precision (below 1/3 second) and time range (for dates below year 1751 or so). However a simple addition of dates with '+' doesn't work anymore (most likely also a Non-Standard-SQL expression). Instead the dateadd function needs to be used. But as it looks the Access SQL parser doesn't (always?) translates the expressions.
@@ -720,11 +405,3 @@ DoCmd.RunSQL ("delete from code_hdepartment where code_hdepartment.service_start
 
 [[Section: Working with SQL Server datetime data ranges][https://blogs.msdn.microsoft.com/ssma/2011/03/06/access-to-sql-server-migration-understanding-data-type-conversions/]]
 [[http://stackoverflow.com/questions/31963130/sql-server-migration-assistant-for-access-date-data-type]]
-
-### Unusual data
-
-* psm_dist_item: Some very low numbers with min of -53992676 for ZCH
-* psm_dist_item: Some very high numbers with max of 54001108 for Pirimiti Health Centre
-
-**Action Item:** to be followed up with PSM (not just to 50.000.000, but also the ones in the range of million).
-
