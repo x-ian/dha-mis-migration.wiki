@@ -483,10 +483,16 @@ Else
                   PivotGroupStr & Chr(10) & PivotPivotStr & Chr(10) & PivotInStr
  '   Debug.Print StrSQLPivot
 '    Stop
-    Set QryPivot = Dbs.QueryDefs("report_site_data")
-    QryPivot.sql = StrSQLPivot
+    'Set QryPivot = Dbs.QueryDefs("report_site_data")
+    'QryPivot.sql = StrSQLPivot
+    On Error Resume Next
+    Dbs.QueryDefs.Delete "report_site_data_temp"
+    On Error GoTo 0
+    Dim qdf As QueryDef
     
-    DoCmd.OpenQuery ("report_site_data")
+    Set qdf = Dbs.CreateQueryDef("report_site_data_temp", StrSQLPivot)
+
+    DoCmd.OpenQuery ("report_site_data_temp")
 
 End If
 End Sub
@@ -679,6 +685,28 @@ PARAMETERS [Enter year] Short, [Enter quarter] Short;
 SELECT art_clinic_obs.hdepartment_id, obs.data_element, obs.data_value, art_clinic_obs.year_quarter_id, code_year_quarter.ID AS year_quarter_id_now
 FROM code_year_quarter, (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID
 WHERE (((obs.data_element) In (97,102,103,104)) AND ((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id]) AND ((art_clinic_obs.year_quarter_id) >= ([code_year_quarter].[id]-8)) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter]));
+```
+
+#### chk_surv_de_reg
+
+* Heterogeneous join between local table map_survival_cohost and remote tables art_clinic_obs, obs_dimensions, code_year_quarter
+* Local map table has approx 7500 records. Appears as if for every record a query to art_clinic_obs (or obs_dimensions) is invoked. So no 'bulk query' happens, whereas with the Access the filter on art_clinic_obs is immediately available. (https://support.microsoft.com/en-us/help/286222/how-to-optimize-microsoft-access-when-using-odbc-data-sources)
+* Looks as if the join between art_clinic_obs and obs_dimensions together with map_survival_cohort slows it down. Removing the join between art_clinic_obs speeds up the query. There introduce a base join without obs_dimensions and later then link it in.
+
+chk_surv_de_reg_base
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT art_clinic_obs.ID AS Form_ID_prev, map_survival_cohort.year_quarter_id_reg, art_clinic_obs.hdepartment_id, map_survival_cohort.sub_group, map_survival_cohort.data_element_reg, map_survival_cohort.data_element_surv
+FROM code_year_quarter INNER JOIN (art_clinic_obs INNER JOIN map_survival_cohort ON art_clinic_obs.year_quarter_id = map_survival_cohort.year_quarter_id_reg) ON code_year_quarter.ID = map_survival_cohort.year_quarter_id
+WHERE (((code_year_quarter.year)=[Enter year]) AND ((code_year_quarter.quarter)=[Enter quarter])) ORDER BY art_clinic_obs.ID;
+```
+
+chk_surv_de_reg
+```sql
+PARAMETERS [Enter year] Short, [Enter quarter] Short;
+SELECT chk_surv_de_reg_base.Form_ID_prev, map_survival_cohort.year_quarter_id_reg, chk_surv_de_reg_base.hdepartment_id, obs_dimensions.ID AS obs_dimensions_id, chk_surv_de_reg_base.sub_group,chk_surv_de_reg_base.data_element_reg, chk_surv_de_reg_base.data_element_surv
+FROM obs_dimensions INNER JOIN chk_surv_de_reg_base ON obs_dimensions.art_clinic_obs_id = chk_surv_de_reg_base.Form_ID_prev
+WHERE (((obs_dimensions.period_report)=393) AND ((obs_dimensions.sub_group)=398));
 ```
 
 #### report_tb_ks_oc_cm_quart
@@ -900,6 +928,13 @@ WHERE (((view_art_reg_cum_now_valid_base.Year)=[Enter year]) AND ((view_art_reg_
 ```
 
 ## Admin Frontend
+
+1. Tools - References - Add - C:\Program Files\Microsoft Office\root\VFS\SystemX86\mscomctl.ocx (for 32 Bit Office 2016)
+1. Added query current_user
+1. Imported VBA modules RelinkTables and ReapplyFieldProperties
+1. Added Backend Selector Form
+1. Added dbSeeChanges to OpenRecordset calls
+1. Changed RowSource for supply_group_select of Form supply_item to ```SELECT c.ID, c.concept_name FROM concept AS c INNER JOIN concept_set ON c.ID = concept_set.concept_ID_member WHERE (((concept_set.concept_ID_set)=1129)) ORDER BY c.concept_name;```
 
 ## Backend database
 

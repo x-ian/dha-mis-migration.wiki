@@ -107,11 +107,32 @@ Adding a new user requires a few steps:
 
 This mapping can also be used to map local MSSQL users to valid DHA-MIS users.
 
+#### MSSQL Trusted Connection
+
+1 Create AD user, with AD domain
+1 Add new login to MSSQL (under database, security, right click)
+1 Advanced search for either user or group for AD location (group search is deactivated as default)
+1 Select element from search
+1 User Mapping to DB HIVDatabase3
+1 Create Server Role and add login as member 
+1 Set permissions for each table, assign role and tweak permissions
+
+[[http://dba.stackexchange.com/questions/51311/using-ad-groups-vs-roles-in-sql-server]]
+
 ### Deployment/releasing
 
 As of now only the frontend are (manually) versioned by adding a new row into the local version table. Tagging/labeling old versions by specifying the versioon number in file name of the binary Access database is done manually. 
 
 Additionally there is also no versioning of the backend database.
+
+### Show open DB connections
+
+```sql
+SELECT DB_NAME(dbid) AS DBName,COUNT(dbid) AS NumberOfConnections,loginame
+FROM    sys.sysprocesses
+GROUP BY dbid, loginame
+ORDER BY DB_NAME(dbid)
+```
 
 ### Version control
 
