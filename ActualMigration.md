@@ -245,6 +245,39 @@ Private Sub expiry_date_AfterUpdate()
 End Sub
 ```
 
+### Logos for Reports
+
+During migration from Access 2003 to Access 2016 the images for reports were not migrated. Manually adjust them.
+
+### psm_relocate_relo
+
+Change ControlSource of Textbox LinkPath to =IIf(IsLiveDatabase()=True,"Live data","Offline data")
+
+### Edit Distribution List performance improvements
+
+psm_dist_item_sum
+
+```sql
+SELECT psm_dist_batch.psm_dist_round_id, psm_dist_batch.supply_item_ID, supply_item_label.supply_item_label, psm_dist_item.psm_dist_batch_id, Sum(psm_dist_item.box_delivcollect) AS box_delivcollect_sum, First([units_tot])/First([units_box]) AS box_tot, [box_tot]-Sum([box_delivcollect]) AS box_diff, First(psm_dist_batch.units_box) AS units_bundle, supply_item.sort_weight
+FROM (supply_item INNER JOIN (psm_dist_round INNER JOIN (psm_dist_batch INNER JOIN psm_dist_item ON psm_dist_batch.ID = psm_dist_item.psm_dist_batch_id) ON psm_dist_round.ID = psm_dist_batch.psm_dist_round_id) ON supply_item.ID = psm_dist_batch.supply_item_ID) INNER JOIN supply_item_label ON supply_item.ID = supply_item_label.ID
+GROUP BY psm_dist_batch.psm_dist_round_id, psm_dist_batch.supply_item_ID, supply_item_label.supply_item_label, psm_dist_item.psm_dist_batch_id, supply_item.sort_weight
+ORDER BY supply_item.sort_weight;
+```
+
+subfrm_psm_dist_item_sum replace combobox supply_item_ID with label supply_item_label and use new colun supply_item_label from above query as a control source
+
+psm_dist_item_check
+
+ORG
+```sql
+PARAMETERS [Enter distribution round number] Short;
+SELECT psm_dist_item.psm_dist_batch_id, psm_dist_item.ref_year_quarter_id, code_hfacility.district, concept_district.concept_name AS district_name, StrConv([hfacility_name],3) AS hfacility, psm_dist_item.hdepartment_id_hub, psm_dist_batch.supply_item_ID, supply_item_label.supply_item_label, psm_dist_item.banned, psm_dist_item.units_endq, psm_dist_item.units_adjust, psm_dist_item.units_doom, psm_dist_item.consum_now, psm_dist_item.consum_grow, psm_dist_item.consum_min, psm_dist_item.box_delivcollect, IIf([consum_min]<[consum_now],[consum_now],[consum_min]) AS consum_now_min, DateAdd("d",(YieldMonth([consum_now_min],[consum_grow],[units_endq]+[units_adjust]+[box_delivcollect]*[units_box])*30.44),[quarter_stopdate]) AS stockout_date, [units_box]*[box_delivcollect] AS units_delivcollect, psm_dist_item.User, psm_dist_item.TimeStamp, psm_dist_item.UpdateUser, psm_dist_item.UpdateTimeStamp, psm_dist_round.dist_round, psm_dist_batch.psm_dist_round_id, psm_dist_item.Lock, psm_dist_item.LockDate
+FROM (supply_item_label INNER JOIN (code_hfacility INNER JOIN (psm_dist_round INNER JOIN (code_hdepartment INNER JOIN (psm_dist_batch INNER JOIN (code_year_quarter INNER JOIN psm_dist_item ON code_year_quarter.ID = psm_dist_item.ref_year_quarter_id) ON psm_dist_batch.ID = psm_dist_item.psm_dist_batch_id) ON code_hdepartment.ID = psm_dist_item.hdepartment_id) ON psm_dist_round.ID = psm_dist_batch.psm_dist_round_id) ON code_hfacility.ID = code_hdepartment.hfacility_id) ON supply_item_label.ID = psm_dist_batch.supply_item_ID) INNER JOIN concept AS concept_district ON code_hfacility.district = concept_district.ID
+WHERE (((psm_dist_round.dist_round)=[Enter distribution round number]));
+```
+
+adding supply_item_label, district_name; removing comboboxes district and supply_item_id
+
 ### Relocation auth_key
 
 Generation of auth_key only happens once a new record is explicitly saved with enter. Maybe change to automatic generation when leaving the the field Main reason.
@@ -499,6 +532,16 @@ End Sub
 ```
 
 ### Queries
+
+#### psm_dist_item_nopaed_redirect
+
+Error: You tried to assign NULL value to a variable that is not a Variant data type
+
+Add Nz(code_hdepartment.hdepartment_hub_id, 0); (maybe also consider changing column definition of psm_dist_item.hdepartment)id_hub to NOT NULL?)
+
+PARAMETERS [Forms]![psm_dist_round].[ID] Long;
+UPDATE psm_dist_round INNER JOIN (code_hdepartment INNER JOIN (psm_dist_batch INNER JOIN psm_dist_item ON psm_dist_batch.ID = psm_dist_item.psm_dist_batch_id) ON code_hdepartment.ID = psm_dist_item.hdepartment_id) ON psm_dist_round.ID = psm_dist_batch.psm_dist_round_id SET psm_dist_item.hdepartment_id_hub = nz(code_hdepartment.hdepartment_hub_id, 0)
+WHERE (((psm_dist_round.ID)=Forms!psm_dist_round.ID) And ((psm_dist_item.consum_now)=0) And ((code_hdepartment.hservice_paed)=False) And ((psm_dist_batch.supply_item_ID) In (35,39,40,43,44,45,46,52)) And ((code_hdepartment.hservice)=294));
 
 #### psm_distribution_list
 

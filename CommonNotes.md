@@ -1,3 +1,4 @@
+## General differences in Linked Tables between Access and MSSQL
 
 ### Features to be lost / Not migrate-able
 
@@ -35,14 +36,6 @@ Current usage of Lookup columns:
 (Notes to myself: The Lookup definition can be summarized and partially analysed by custom CSV dump of Access table definitions and some scripting: tr '|' '\n' < TableCreateDefinition.csv | grep Lookup | sort)
 
 Configuring Lookup Columns and in general Field properties for Query columns works, but it is unclear why sometimes the link between the query column and the underlying properties of the table column breaks, e.g. in psm_relocate_report. The lookup columns for Sending and Receiving District work for a newly created query. Also specifying the lookup properties for the column Transaction directly at this query works. But giving an additional Caption in the field properties seems to break these connections between query and underlying linked table for all existing lookup columns of this query. Weirdly these changes are working as expected as long as Access is not closed. But once it is closed (compacted?) and re-opened, only the IDs for the facilities are shown. Once this happens, there seems no way back to the previous state where the lookup columns were working. So for now any properties of lookup columns (including its Caption) appear to non-setable without breaking these lookups.
-
-
-
-
-
-
-
-## General differences in Linked Tables between Access and MSSQL
 
 ### Establish linked tables
 
