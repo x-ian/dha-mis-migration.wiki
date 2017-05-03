@@ -10,8 +10,8 @@ Markdown documents to document process and status of migration of DHA-MIS from M
 
 [[ToBeAddressed]]: Things that have not been fully implemented, or are unclear.
 
-Query Dependencies DataCleaningConsistency.graffle: Manual query dependencies for selected queries created by OmniGraffle for MacOS .
+Query Dependencies DataCleaningConsistency.graffle: Manual query dependencies for selected queries created by OmniGraffle for MacOS.
 
-[[README]]: README.md contains process, the .dot, .svg, and .png are extracted from analyse and data entry frontends.
+[[README-visualize]]: Contains process, the .dot, .svg, and .png are extracted from analyse and data entry frontends. Requires checkout of [[https://github.com/x-ian/dha-mis-migration.wiki.git]] to see examples
 
-[[generated]]: Various documents generated from other sources in this repository. Mainly .docx from the .md files (via md2word) and PDFs and PNGs for some graphical representations.
+[[generated]]: Various documents generated from other sources in this repository. Mainly .docx from the .md files (via md2word) and PDFs and PNGs for some graphical representations. Requires checkout of [[https://github.com/x-ian/dha-mis-migration.wiki.git]] to browse the directory structure.
