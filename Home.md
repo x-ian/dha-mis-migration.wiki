@@ -2,16 +2,16 @@
 
 Markdown documents to document process and status of migration of DHA-MIS from MS Access backend to MS SQL Server.
 
-ActualMigration.md: All steps taken to migrate both backend and frontends.
+[[ActualMigration]]: All steps taken to migrate both backend and frontends.
 
-CommonNotes.md: Common information about differences in the environments.
+[[CommonNotes]]: Common information about differences in the environments.
 
-OperationalTasks.md: Contains information about runtime environment and common administrative tasks.
+[[OperationalTasks]]: Contains information about runtime environment and common administrative tasks.
 
-ToBeAddressed.md: Things that have not been fully implemented, or are unclear.
+[[ToBeAddressed]]: Things that have not been fully implemented, or are unclear.
 
 Query Dependencies DataCleaningConsistency.graffle: Manual query dependencies for selected queries created by OmniGraffle for MacOS .
 
-graphiz-access-dependencies: README.md contains process, the .dot, .svg, and .png are extracted from analyse and data entry frontends.
+[[graphiz-access-dependencies]]: README.md contains process, the .dot, .svg, and .png are extracted from analyse and data entry frontends.
 
-generated: Various documents generated from other sources in this repository. Mainly .docx from the .md files (via md2word) and PDFs and PNGs for some graphical representations.
+[[generated]]: Various documents generated from other sources in this repository. Mainly .docx from the .md files (via md2word) and PDFs and PNGs for some graphical representations.
