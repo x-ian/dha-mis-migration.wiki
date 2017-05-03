@@ -1105,7 +1105,6 @@ create index index_supply_item_allow_null unique on supply_item(CMS_code)
  where CMS_Code is not null;
 ```
 
-
 ### Access
 
 (Re-)link to tables and queries (really necessary?) in frontends
@@ -1234,10 +1233,26 @@ query link based on field 3 (name), ideally incl. autonumber
 copy&paste result back to XLS
 change number decimal from . to , (for bloody german XLS)
 
-### Query dependencies visualiztation
+### Query dependencies visualization
+
+As Access makes it easy to compose bigger queries from smaller queries, there complexity or level of re-usage goes up. While building bigger blocks out of smaller blocks is often a good thing, it can also increase the coupling of these subcomponents. Knowing what is used where can be crucial to understand and estimate changes. Access doesn't have an out-of-the-box visualizer for such object dependencies, but similar to other database management systems it offers some internal/undocumented tables that can be queried.
+
+Check out dha-mis-migration.wiki/graphviz-access-dependencies/README.md to see queries to these meta-tables as well as instructions on how to automatically generate dependency diagrams/hierarchy levels of these links.
 
 ### Generating Code profiling code
 
+To spot long-running sub/procedures profiling code can be added to either every sub of the currently active CodePane or to every method of the project. Runtime statistics can be initialized/reseted with a ```Profiler.resetProfileManager``` and results printed t the console at the end of execution (or via VBA Immediate Windows) with a call of ```Profiler.GetProfileManager.PrintTimes```.
+
+Code is found under dha-mis-migration/access/profiler
+
 ### Generating ErrorHandler routines
 
+Access and VBA lack a global error handler. While the full Access installation has a generic error handler dialog (with Debug, End, Cancel) the Access runtime simply quits the whole Frontend without the chance to recover from an unhandled error. For most of these cases an generic error handler will be useful to allow the continous use of the frontend.
+
+Either the currently active CodePane or all VBA sources can be used. Besides adding error handlers they can also be removed. In its current form a conditional error handler is added, which is only used when run on the Access runtime.
+
+dha-migration/access/ErrorHandlerInstructCodebase.bas
+
 ### MigrateCodeToMssql
+
+Most of the required code changes are scripted through VBA module dha-mis-migration/access/MigrateCodeToMssql.bas. This contains hardcoded search&replace patterns to redo parts of the migration for all frontends.
