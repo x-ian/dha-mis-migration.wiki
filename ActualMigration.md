@@ -870,7 +870,7 @@ RIGHT/LEFT JOIN vs. INNER JOIN: Looks like INNER JOINs are ok to nest, but LEFT/
 
 Seems as if Access is using both implicit and explicit join notation. This works with Access-only backend, but is against SQL standard (at least for MSSQL) when using ODBC. Implicit join because of ((art_clinic_obs.year_quarter_id)=[code_year_quarter].[id]-1) ???
 
-I didn't find a solution just within Access by restructuring the queries. Instead all subqueries are moved to a MSSQL view and only the top-level queries art_reg_cum_outc_valid_base and art_reg_cum_now_valid_base have a matching Access query pendant where the parameters year and quarter are specified.
+I didn't find a solution just within Access by restructuring the queries. Instead all subqueries are moved to MSSQL views and only the top-level queries art_reg_cum_outc_valid_base and art_reg_cum_now_valid_base have a matching Access query pendant where the parameters year and quarter are specified.
 
 view_art_reg_cum_now
 ```sql
@@ -972,7 +972,7 @@ WHERE (((view_art_reg_cum_now_valid_base.Year)=[Enter year]) AND ((view_art_reg_
 
 ## Admin Frontend
 
-1. Tools - References - Add - C:\Program Files\Microsoft Office\root\VFS\SystemX86\mscomctl.ocx (for 32 Bit Office 2016)
+1. Tools - References - Add - C:\Program Files\Microsoft Office\root\VFS\SystemX86\mscomctl.ocx (for 32 Bit Office 2016) [[http://stackoverflow.com/questions/11984274/ms-access-doesnt-catch-treeview-events-after-win-sec-update]]
 1. Added query current_user
 1. Imported VBA modules RelinkTables and ReapplyFieldProperties
 1. Added Backend Selector Form
