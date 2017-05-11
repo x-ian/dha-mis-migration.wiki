@@ -1,4 +1,4 @@
-## General differences in Linked Tables between Access and MSSQL
+## General differences between Access and MSSQL
 
 ### Features to be lost / Not migrate-able
 

@@ -162,6 +162,10 @@ Private Sub Form_AfterInsert()
 End Sub
 ```
 
+### Page 3 (Inventory count) is empty when paging through past quarters via navigation buttons
+
+Add ```Me!art_drug_stocks_supply_item.Form.Requery``` to sub Form_Current() of form Form_art_clinic_obs_v8.
+
 ### Queries
 
 #### concept_app
@@ -978,6 +982,8 @@ WHERE (((view_art_reg_cum_now_valid_base.Year)=[Enter year]) AND ((view_art_reg_
 1. Added Backend Selector Form
 1. Added dbSeeChanges to OpenRecordset calls
 1. Changed RowSource for supply_group_select of Form supply_item to ```SELECT c.ID, c.concept_name FROM concept AS c INNER JOIN concept_set ON c.ID = concept_set.concept_ID_member WHERE (((concept_set.concept_ID_set)=1129)) ORDER BY c.concept_name;```
+1. TreeView ActiveX control: Some installations don't show the concept_set Tree view, others do. "From research, I noted that this error occurred after microsoft released a certain update in windows 2010 and 2013 which made it to misbehave. With each release of an update to the OCX, microsoft attaches a new version number and fortunately enough the version that seem to work is the latest release of the OCX file which is version 6.1.98.46. All the erroneous machines had version 6.1.98.39 or less. I copied the correct version and circulated it around the machines by unregistering and then reregistering with the desired one and it was bingo!!!". File checked in under dha-mis-migration/frontend-de/OCX.rar
+1. Performance improvement for load of form_concept_set: In sub TreeFill change OpenRecordset from dbOpenDynaset to dbOpenSnapshot.
 
 ## Backend database
 
