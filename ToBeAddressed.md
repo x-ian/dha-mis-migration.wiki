@@ -1,4 +1,29 @@
 
+## stuff
+
+4: forms / certificates / letters - 4: supervision form (part 1): 
+much, much slower (unusable?)
+art_supervision_mainreport_run
+calls
+art_supervision_mainreport
+art_supervision_subreport_survival
+report art_supervision_mainreport_v3
+
+5 supply mgmt
+1 create / edit DR
+2. check supplies needed
+too slow
+psm_regim_consum_growth_stocks_sum
+
+10 - supply hub / spoke sites
+fails, but not needed anymore
+
+8 - list all tb reg data
+error in both old and new version
+
+
+remove If Me!chk_expiry_header = True as a relict of stock report?
+
 
 ## Admin Frontend
 

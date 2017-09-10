@@ -841,7 +841,7 @@ WHERE (((art_clinic_obs.year_quarter_id) <= [code_year_quarter].[id]) AND ((art_
 
 Aggregate count for ranking is expensive. Making a SQL passthrough query or moving the query as it is to a MSSQL view solves this.
 
-Simply change Access query to SQL PAssthrough query and make sure, the ODBC connection is stored under Query Properties.
+Simply change Access query to SQL Passthrough query and make sure, the ODBC connection is stored under Query Properties.
 
 Alternatively: As dedicated MSSQL view view_art_staff_rank:
 ```sql
