@@ -167,6 +167,68 @@ Win Auth
 Connection Properties. Connect to database: HIVData-live
 AttachDbFilename=c:\Users\cmkandawire\Documents\HIVData-live.mdf
 
+#### Extended error handling in Switchboard - Switch DB backend
+
+Form_Switchboard: replace Form_load with this:
+Private Sub Form_Load()
+   If runningOnAccessRuntime Then On Error GoTo ERROR_HANDLER_RUNTIME ' GENERATED ERROR
+
+   ' capture height offset for later rearrange to dynamically add scrollbars
+   heightOffsetOption1 = Me("Option1").Top
+   distanceBetweenOptions = Me("Option2").Top - Me("Option1").Top
+
+   If Not IsBackendConnectionWorking() Then
+       Dim text As String
+       If IsLiveDatabase() Then
+           text = "Connection to Live DB failed. Do you want to try switching to Offline DB (Yes) or Exit (No)?"
+       Else
+           text = "Connection to Offline DB failed. Do you want to try switching to Live DB (Yes) or Exit (No)?"
+       End If
+       If MsgBox(text, vbYesNo) = vbYes Then
+           cmdQuickSwitchLive_Click
+       Else
+           Application.Quit
+       End If
+   End If
+
+   Call RefreshConnectionDetails
+
+   ' allowing keyboard navigation
+   Me.KeyPreview = True
+
+   DoCmd.Maximize
+   Exit Sub ' GENERATED ERROR HANDLER
+ERROR_HANDLER_RUNTIME: ' GENERATED ERROR HANDLER
+   MsgBox "Error happened: " & Err.Description & " " & Err.Number ' GENERATED ERROR HANDLER
+End Sub
+
+
+Add to Module RelinkTables
+Function IsBackendConnectionWorking()
+   On Error GoTo TestError
+
+   'Dim dbs As DAO.Database
+   Dim qdf As DAO.QueryDef
+   Dim connectString As String
+   Dim objConn As Object
+
+   Set qdf = CurrentDb.QueryDefs("internal_current_user")
+   connectString = qdf.Connect
+
+   ' Use ADODB to open another connection as this allows to catch/trap errors from VBA (unlike the default DAO )
+   Set objConn = CreateObject("ADODB.Connection")
+   ' use ODBC from existing DAO link, but throw away the ODBC; prefix
+   objConn.Open Replace(connectString, "ODBC;", "") '"DRIVER=ODBC Driver 13 for SQL Server;SERVER=XIANWIN7\SQLEXPRESS;Trusted_Connection=Yes;DATABASE=HIVData-live", "a", "b"
+
+   IsBackendConnectionWorking = True
+   Exit Function
+
+TestError:
+   ' MsgBox Err.Description
+   IsBackendConnectionWorking = False
+   Exit Function
+End Function
+
 ### Facility proximity tool
 
 code_healthsite: lat & long fiels missing in form of admin frontend
@@ -175,7 +237,7 @@ switch the field labels for lat / lon on the code_hfacility table and add the 2 
 Integration into:
 
 * issues & consumptions
-* stocks & tranactions -> psm_site_stock_consumpt_adjust
+* stocks & tranactions -> psm_site_stock_consumpt_adjust (44 - 70)
 * column with distance (or travel time?)
 
 MapWinGIS 
@@ -374,13 +436,77 @@ msgbox(distance(32.9697, -96.80322, 29.46786, -98.53506, "K") & " Kilometers<br>
 msgbox(distance(32.9697, -96.80322, 29.46786, -98.53506, "N") & " Nautical Miles<br>")
 ```
 
+#### Next attempt
+
+Using a subform with the query psm_site_stock_consumpt_adjust as SourceObject the below error occurs.
+
+You can't use a pass-through query or non-fixed-column crosstab query as a record source for a subform or subreport. Before you bind the subform or subreport to a crosstab query, set the query's ColumnHeadings property
+
+Caused by psm_relocate_adjust_rep
+(TRANSFORM Sum(psm_relocate_receive_remove_rep.adjust_units) AS adjust_units
+SELECT psm_relocate_receive_remove_rep.art_clinic_obs_id, Sum(Nz([adjust_units],0)) AS adjust_units_net
+FROM psm_relocate_receive_remove_rep
+GROUP BY psm_relocate_receive_remove_rep.art_clinic_obs_id
+PIVOT psm_relocate_receive_remove_rep.adjust_cat;
+)
+
+```sql
+USE [HIVData-live]
+GO
+
+/****** Object:  View [dbo].[view_code_hfacility_distances]    Script Date: 10/24/2017 12:56:53 PM ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+						 CREATE VIEW [dbo].[view_code_hfacility_distances_2]
+						 AS
+						 
+SELECT        
+a.ID as from_id, a.hfacility_name as from_name,
+b.ID AS to_id, b.hfacility_name as to_name,
+iif(
+  (not(a.gps_x is null) and not(a.gps_y is null) and not(b.gps_x is null) and not(b.gps_y is null)),
+  round(geography::Point(a.gps_x, a.gps_y, 4326).STDistance(geography::Point(b.gps_x, b.gps_y, 4326)) / 1000,0),
+  -1)
+as dist_km					
+
+FROM dbo.code_hfacility AS a CROSS JOIN dbo.code_hfacility AS b
+
+WHERE a.voided=0 and b.voided=0
+						
+
+GO
+
+
+```
+
+#### Next attempt 2
+
+subdata sheet (similar to issues and consumption)
+select / bookmark and requery distance calcs
+
+display transactions on demand as a subform
+select quarter is the base quarter / everything that occured after that date 
+
+Facility proximity tool / Stocks & Transactions
+I’ve spent now a good day to work on the facility proximity tool for ‘Stock & Transactions’ to get the distance for a selected base facility displayed. The initial idea of having a simple (continuous) subform with a grid like the original query psm_site_stock_consumpt_adjust plus a column for the distance isn’t straight forward. This is mainly because a cross tab (transform) query is used (among others also psm_relocate_adjust_rep). And Access doesn’t allow the (static) creation of a subform for these pivots. 
+
+I’ve played with a couple of different approaches (like a always visible) popup window for the base facility selection, but I’m not satisfied with this.
+
+If I want to stick to the initial idea, the most promising approach seems to be the (semi-) dynamic creation of a continuous form where the field (and their names) are dynamically adjusted/created. This way the form could be bound to the dynamic column behaviour of the query. This is only necessary for columns like DL34_receipt, DL35_receipt, DL36_receipt, DL37_transits (they vary and depend on the selected quarter).
+
+But before going this path (which should work according to my web research, but increase the implementation complexity), I wanted to get your thoughts on this. Maybe there is another way to achieve the same thing? Maybe I’m overcomplicating stuff?
+
 ### Mapping table for implementing partners
 
 Support for multiple IPs for one service potentially needed
 
 Currently partners are concepts (Facility attribute - supporting partner)
 
-Used only in quarterly data export (from query builder); maybe a separate export is more suitable
+Used only in quarterly data export (from query builder); maybe a separate export is more suitable. Currently all program report exports are copy/pasted into one XLS with different sheets and then handed over to PEPFAR.
 
 Data is fed into datem (pepfar reporting system)
 
@@ -389,6 +515,11 @@ mapping table to define associations between
 * service (SELECT concept.ID, concept.concept_name FROM concept WHERE (((concept.concept_ID_parent)=293)) ORDER BY concept.concept_name;)
 * quarter (code_year_quarter) 
 * implementing partner (IP) (Concepts - Facility Attributes -  Supporting Partner Organization: SELECT concept.ID, concept.concept_name FROM concept WHERE (((concept.concept_ID_parent)=1629)) ORDER BY concept.concept_name)
+
+Mapping Implementing Partners
+Just for Export from Query Builder
+Group by IP (similar to Quarters, Sub groups, Periods)?
+Aggregation level
 
 ### indicator mapping 
 
@@ -815,6 +946,12 @@ Or simply recreating Switchboard with new Access version
 
 Maybe also to be inspired by http://www.aadconsulting.com/swbds.html
 
+Visual Studio 'Office Developer Tools for Visual Studio' is a 5 GB install (which requires .NET 4.6 install). There is another (?) Visual Studio addon called 'Visual Studio 2010 Tools for Office Runtime' which claims to also be compatible with Office 2016. All just to get the graphical Ribbon Designer (with unknown features).
+
+activate display of error messages in Ribbon XML: File - Options - Client Settings - General - Show add-in user interface errors
+
+store in table USysRibbons
+
 #### merge admin frontend into analyse
 
 showing switchboard menuitem based on role
@@ -867,6 +1004,148 @@ JOIN sys.database_principals m ON rm.member_principal_id = m.principal_id
 ```
 
 #### merge data entry frontend into analyse
+
+The Frontend DB wil become kind of a mess. Maybe Custom Categories and Groups can help out
+
+Custom categories & groups 
+like an optional layer (easy to forget, to not maintain)
+MakeTable queries end up in Unassigned
+categories e.g. for analyse, data entry & admin, but no longer possible to group by object type (e.g. tables, queries, reports, ...). Now all in one big list.
+groups contain shortcuts to access objects, not like folders
+Renaming needs to be done on the org object, not just the shortcut
+use prefixes to sep object types
+re=linking to MSSQL Backend looses the grouping , potential solution: https://stackoverflow.com/questions/27366038/change-navigation-pane-group-in-access-through-vba
+
+TODO: handle concept and concept_set vs concept_live and concept_set_live
+
+Getting a dedicated mapping table to map access objects to custom category and group will be best. so it can be redone and refined without manual intervention
+
+```
+sELECT name,type, 
+switch( 
+   type = 1, "Table",
+   type = 2, "Database",
+   type = 3, "Container",
+   type = 4, "Linked ODBC Table",
+   type = 5, "Query",
+   type = 6, "Linked Access Table",
+   type = 8, "Sub datasheet",
+   type = -32768, "Form",
+   type = -32766, "Macro",
+   type = -32764, "Report",
+   type = -32761, "Module",
+   type = -32758, "User",
+   type = -32757, "Database Document",
+   true, "something else")
+  from MSysobjects
+```
+
+##### Detect duplicate objects types across different frontends
+
+all these need additional verification 
+
+```
+select [Object name], type, [type as text], count(*) from internal_frontend_components 
+WHERE type NOT in (1, 4, 6)
+group by [Object name], type, [type as text]
+having count(*) > 1
+```
+
+Object name	type	type as text	Expr1003
+art_accom	-32768	Form	2
+art_clinic	5	Query	2
+art_clinic_obs_drug_stocks	5	Query	2
+art_clinic_year_quarter	5	Query	2
+art_coh_reg_target_maxdate	5	Query	2
+art_cohort_reg_target_5a	5	Query	2
+art_person	-32768	Form	2
+art_person_data	5	Query	3
+art_person_deduplicate	5	Query	2
+art_reg_cum_now_valid	5	Query	2
+art_reg_cum_outc_valid	5	Query	2
+art_reg5A_data	5	Query	2
+art_reg5A_data_ANC_mat	5	Query	2
+art_reg5A_data_ART	5	Query	2
+art_sched_append	-32766	Macro	2
+art_sched_chk_all	5	Query	2
+art_sched_chk_cancelled	5	Query	2
+art_sched_chk_dup	5	Query	2
+art_sched_chk_duplicates	5	Query	2
+art_sched_chk_missed	5	Query	2
+art_sched_chk_union	5	Query	2
+art_sched_date	5	Query	2
+art_sched_person subreport	-32764	Report	2
+art_sched_report	5	Query	2
+art_sched_set_app	5	Query	2
+art_sched_set_del	5	Query	2
+art_sched_set_rank	5	Query	2
+art_sched_set_rank_select	5	Query	2
+art_sched_set_select	5	Query	2
+art_schedule	-32768	Form	2
+art_schedule	-32764	Report	2
+art_schedule_date_range	5	Query	2
+art_schedule_date_range_rank_mktbl	5	Query	2
+art_target_reg5_int	5	Query	2
+art_target_reg5_int_min	5	Query	2
+art_target_reg5_quart	5	Query	2
+art_target_reg5_quart_cum	5	Query	2
+art_target_reg5_quart_cum_sum	5	Query	2
+calc_test	5	Query	2
+calc_test_result	5	Query	2
+chksum_qry_right	5	Query	2
+code_hdepartment_tb_bmu	5	Query	2
+concept_set_ctl_type	5	Query	2
+concept_set_data	5	Query	2
+current_user	5	Query	2
+data_entry_stats	-32764	Report	2
+data_entry_stats_page2	5	Query	2
+data_entry_stats_page3	5	Query	2
+data_entry_stats_union	5	Query	2
+data_entry_stats_union_group	5	Query	2
+hdepartment_name	5	Query	2
+map_psm_ro_item_set_clear	5	Query	2
+map_psm_ro_item_set_fill	5	Query	2
+map_psm_ro_item_set_ID	5	Query	2
+obs_dim_set	5	Query	2
+obs_dim_set_tmptbl_app	5	Query	2
+obs_dim_set_tmptbl_clear	5	Query	2
+obs_set_tmptbl_app	5	Query	2
+obs_set_tmptbl_clear	5	Query	2
+psm_dist_batch	-32768	Form	2
+psm_dist_item_check_frm	-32768	Form	2
+psm_dist_round	-32768	Form	2
+psm_DL_chk_deviate	-32764	Report	2
+psm_DL_chk_deviate	5	Query	2
+psm_DL_chk_missing	-32764	Report	2
+psm_DL_chk_missing	5	Query	2
+psm_DL_item	-32768	Form	2
+psm_DL_item_frmdata	5	Query	2
+psm_DL_sheet	-32768	Form	2
+psm_DL_sheet_frmdata	5	Query	2
+psm_relocate	-32768	Form	2
+psm_relocate_quarter_stopdate	5	Query	2
+psm_relocate_report	5	Query	2
+psm_ro_item_set	-32768	Form	2
+psm_ro_item_set	5	Query	2
+psm_ro_sheet	-32768	Form	2
+psm_stock_report_balance	-32768	Form	2
+PubFunctions	-32761	Module	2
+ReapplyFieldProperties	-32761	Module	3
+RelinkTables	-32761	Module	3
+subfrm_art_sched_day	-32768	Form	2
+subfrm_art_sched_day_accom	-32768	Form	2
+subfrm_art_sched_person	-32768	Form	2
+subfrm_art_sched_site	-32768	Form	2
+subfrm_psm_dist_item_sum	-32768	Form	2
+supply_item_label	5	Query	3
+supply_item_set_data	5	Query	3
+supply_item_set_label	5	Query	3
+supply_item_set_version	5	Query	3
+supply_item_set_version_art_drug_stocks	5	Query	2
+Switchboard	-32768	Form	3
+Switchboard Backend Selector	-32768	Form	3
+version	-32768	Form	3
+version_max	5	Query	3
 
 #### Activate/deactivate UI features based on AD group / role
 
