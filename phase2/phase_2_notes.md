@@ -885,6 +885,10 @@ No longer a static collection in RelinkTables, but drive it from internal_permis
 
 ### Minor improvements to be done
 
+#### decomposing Access objects into text files
+
+SaveAsText acForm, "Homepage", "C:\Users\IEUser\Desktop\Homepage.form"
+
 #### Data transfer optimization of updating local offline database
 
 Currently the binary DB files are approx 3 GB. The assumption is that most of its contents are not changing. So instead of transferring the whole content of the files in order update a local offline DB installation, a partial sync (like rsync) might speed up the update process. The default tool robocopy (part of every Win7+ installation) doesn't seem to do such syncs. An additional tool is needed and investigated if this speeds up the process.
@@ -946,11 +950,42 @@ Or simply recreating Switchboard with new Access version
 
 Maybe also to be inspired by http://www.aadconsulting.com/swbds.html
 
-Visual Studio 'Office Developer Tools for Visual Studio' is a 5 GB install (which requires .NET 4.6 install). There is another (?) Visual Studio addon called 'Visual Studio 2010 Tools for Office Runtime' which claims to also be compatible with Office 2016. All just to get the graphical Ribbon Designer (with unknown features).
+Visual Studio 'Office Developer Tools for Visual Studio' is a 5 GB install (which requires .NET 4.6 install). There is another (?) Visual Studio addon called 'Visual Studio 2010 Tools for Office Runtime' which claims to also be compatible with Office 2016. All just to get the graphical Ribbon Designer (with unknown features). (https://msdn.microsoft.com/en-us/library/bb386089.aspx)
 
 activate display of error messages in Ribbon XML: File - Options - Client Settings - General - Show add-in user interface errors
 
 store in table USysRibbons
+
+http://www.accessribbon.de/en/?FAQ
+http://www.ribboncreator2016.de/
+https://msdn.microsoft.com/en-us/library/bb386097.aspx
+
+```
+Sub onAction(Control As IRibbonControl)
+ Select Case Control.ID
+ Case "btnKundenuebersicht"
+ DoCmd.OpenForm "frmKundenuebersicht"
+ Case "btnNeuerKunde"
+ DoCmd.OpenForm "frmKundeDetail", windowMode:=acDialog, DataMode:=acFormAdd
+ If IstFormularGeoeffnet("frmKundenuebersicht") Then
+ Forms!frmKundenuebersicht!sfm.Form.Requery
+ End If
+ Case "btnArtikeluebersicht"
+ DoCmd.OpenForm "frmArtikeluebersicht"
+ Case "btnNeuerArtikel"
+ DoCmd.OpenForm "frmArtikelDetail", windowMode:=acDialog, _
+ DataMode:=acFormAdd
+ If IstFormularGeoeffnet("frmArtikeluebersicht") Then
+ Forms!frmArtikeluebersicht!sfm.Form.Requery
+ End If
+ Case "btnRechnungsberichtStammdaten"
+ DoCmd.OpenForm "frmStammdatenRechnungsbericht"
+ Case "btnRechnungsEMailStammdaten"
+ DoCmd.OpenForm "frmStammdatenRechnungsEMails"
+ Case "btnStandardEMailStammdaten"
+ DoCmd.OpenForm "frmStammdatenStandardEMails"
+ Case "btnEMailVorlagen"
+ DoCmd.OpenForm "frmVorlagentexte```
 
 #### merge admin frontend into analyse
 
@@ -1019,6 +1054,8 @@ re=linking to MSSQL Backend looses the grouping , potential solution: https://st
 TODO: handle concept and concept_set vs concept_live and concept_set_live
 
 Getting a dedicated mapping table to map access objects to custom category and group will be best. so it can be redone and refined without manual intervention
+
+Use MaintenanceFrontend.vb to (re-) classify objects based on table internal_frontend_components (file table-internal_frontend_components)
 
 ```
 sELECT name,type, 
@@ -1147,20 +1184,46 @@ Switchboard Backend Selector	-32768	Form	3
 version	-32768	Form	3
 version_max	5	Query	3
 
-#### Activate/deactivate UI features based on AD group / role
+##### Homepage
 
-expose roles to frontend features, like switching db backends or lock finalized list 
+Form homepage in file Homepage.form
 
-#### Investigate if changing from 6 chars usernames to id decreases DB size
+query internal_homepage
+```
+SELECT 'userid' as [key], expr1000 as [value] from internal_current_user
+UNION 
+select 'name', namefirst & ' ' & namelast from map_user where activedirectoryuser = (select expr1000 from internal_current_user)
+union 
+select 'DhamisVersion', version_max from version_max
+union 
+(select top 1 'DhamisDate', UpdateTimestamp from version  ORDER BY version DESC , revision DESC , Fix DESC)
+union
+select 'DbSchemaChange', modify_date from internal_homepage_last_schema_change
+union
+select 'DbSize', total from internal_homepage_db_size
+union 
+select 'ActiveUsersLastWeek', count(*) from (select distinct [user] from internal_app_trail where openedat >= date()-7)
+union 
+select 'QueriesLastWeek', count(*) from internal_app_trail where openedat >= Date() - 7
+union
+select 'Facilities', count(*) from code_hdepartment_active where hservice=294
+union
+select 'Providers', count(*) from htc_prov where printed=1
+union
+select 'RecordsInDb', records from internal_homepage_records_in_db
+UNION 
+select 'ActiveArt', SumOfData_value from internal_homepage_active_art;
+union
+select '1', 'LastDbUpdate', value from internal_config where key = 'database.timestamp'
+```
 
-Currently dedicated 6 chars long shortnames are used to created by and updated by columns. Potentially changing these to 1 or 2 bytes ints could reduce the DB size.
+internal_homepage_last_schema_change (SQL Passthrough query)
+```sql
+select top 1 modify_date  from sys.objects order by modify_date desc
+```
 
-#### add DB statistics page
-
-Form draft in database_statistics_form.accdb
-
-* Overall size of DB (incl log): internal_stats_database_timestamp
-
+internal_homepage_db_size (SQL Passthrough)
+```sql
 select sum(t.total_mb) as total from (
 SELECT 
 CAST(ROUND((SUM(a.total_pages) / 128.00), 2) AS NUMERIC(36, 2)) AS Total_MB
@@ -1171,12 +1234,78 @@ INNER JOIN sys.allocation_units a ON p.partition_id = a.container_id
 INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
 GROUP BY t.Name, s.Name, p.Rows
 ) as t
+```
 
-* Date of last schema change: internal_stats_last_schema_changes
+internal_homepage_records_in_db (SQL Passthrough)
+```sql
+SELECT 'dummy', sum(i.rowcnt) as records
+FROM sysindexes AS i
+  INNER JOIN sysobjects AS o ON i.id = o.id 
+WHERE i.indid < 2  AND OBJECTPROPERTY(o.id, 'IsMSShipped') = 0
+```
 
-select top 5 name, modify_date  from sys.objects order by modify_date desc
+internal_homepage_active_art
+```sql
+SELECT TOP 1 art_clinic_obs.year_quarter_id, obs.data_element, Sum(obs.data_value) AS SumOfdata_value
+FROM code_year_quarter, code_hfacility INNER JOIN (((concept INNER JOIN code_hdepartment ON concept.ID = code_hdepartment.hsector) INNER JOIN (art_clinic_obs INNER JOIN obs_dimensions ON art_clinic_obs.ID = obs_dimensions.art_clinic_obs_id) ON code_hdepartment.ID = art_clinic_obs.hdepartment_id) INNER JOIN obs ON obs_dimensions.ID = obs.obs_dimensions_ID) ON code_hfacility.ID = code_hdepartment.hfacility_id
+WHERE (((obs.data_element)=96) AND ((obs_dimensions.period_report)=394) AND ((obs_dimensions.sub_group)=398) AND ((code_year_quarter.year)=2030) AND ((code_year_quarter.quarter)=1) AND ((art_clinic_obs.year_quarter_id)<=[code_year_quarter].[id]))
+GROUP BY art_clinic_obs.year_quarter_id, obs.data_element
+ORDER BY art_clinic_obs.year_quarter_id DESC;
+```
 
-* Role(s) of current logged in user
+internal_homepage_crosstab
+```
+TRANSFORM First(internal_homepage.[value]) AS FirstOfvalue
+SELECT internal_homepage.[Expr1000]
+FROM internal_homepage
+GROUP BY internal_homepage.[Expr1000]
+PIVOT internal_homepage.[key];
+```
+
+also check [[Showing timestamp / date of local offline copy on switchboard]] and [[add DB statistics page]]
+
+###### active DB connections
+```
+SELECT 
+    DB_NAME(dbid) as DBName, 
+    COUNT(dbid) as NumberOfConnections,
+    loginame as LoginName
+FROM
+    sys.sysprocesses
+WHERE 
+    dbid > 0 and DB_Name(dbid) = 'HIVData-live'
+GROUP BY 
+    dbid, loginame
+```
+
+#### Activate/deactivate UI features based on AD group / role
+
+expose roles to frontend features, like switching db backends or lock finalized list 
+
+Create Frontend SQL passthrough query internal_current_roles
+```
+SELECT u.name, r.name
+  FROM sys.database_role_members AS m
+  INNER JOIN sys.database_principals AS r
+  ON m.role_principal_id = r.principal_id
+  INNER JOIN sys.database_principals AS u
+  ON u.principal_id = m.member_principal_id
+  WHERE u.name = (SELECT d.name
+  FROM sys.database_principals AS d
+  INNER JOIN sys.server_principals AS s
+  ON d.sid = s.sid
+  WHERE s.name = (select login_name FROM sys.dm_exec_sessions WHERE session_id = @@SPID));
+```
+
+add ribbon-item-id column to internal_permissions
+
+#### Investigate if changing from 6 chars usernames to id decreases DB size
+
+Currently dedicated 6 chars long shortnames are used to created by and updated by columns. Potentially changing these to 1 or 2 bytes ints could reduce the DB size.
+
+#### add DB statistics page
+
+Form draft in database_statistics_form.accdb
 
 * Top 10 tables with #rows and size: internal_stats_biggest_tables
 
@@ -1191,10 +1320,6 @@ INNER JOIN sys.allocation_units a ON p.partition_id = a.container_id
 INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
 GROUP BY t.Name, s.Name, p.Rows
 ORDER BY rowcounts desc
-
-* Date of last DB update: internal_stats_database_timestamp
-
-select [value] from internal_config where [key] = 'database.timestamp';
 
 #### Showing timestamp / date of local offline copy on switchboard
 
@@ -1216,7 +1341,7 @@ Overall minor improvements, e.g. between 10 to 20 % could be observed. But as th
 Generic Query Builder Export: same / same
 ART Graphs and figures: similar expect for 6 (pregnant & breast feeding) 3:30 vs 4:45 and 6:30
 
-#### introduce table internal table for customizations
+#### introduce table internal_config for customizations
 
 A key/value table to store configs (and other constants) like
 
@@ -1228,7 +1353,11 @@ Table internal_config created
 
 #### Enforce new ODCB setup for internal_permissions prior to RelinkTables 
 
-#### Swtich to live only when connection to live DB works
+#### Add release / publish new frontend version to DHA Admin
+
+Form maintenance_release.form
+
+#### Switch to live only when connection to live DB works
 
 Most likely by static, predefined SQLPassthroughQuery wit fixed ODBC connection string
 
