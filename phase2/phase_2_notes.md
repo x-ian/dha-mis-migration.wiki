@@ -862,7 +862,6 @@ GO
 ...
     Call updateInternalAuditTrail("analyse", Me!SwitchboardID, intBtn)
 ...
-
 Sub updateInternalAuditTrail(frontend As String, SwitchboardID As Integer, intBtn As Integer)
 
     Dim sql As String
@@ -884,6 +883,17 @@ plus 'öbbes' un documented
 No longer a static collection in RelinkTables, but drive it from internal_permissions
 
 ### Minor improvements to be done
+
+#### Set Application title and icon
+
+```
+Set db = CurrentDb
+db.properties("AppTitle").value = "blabla"
+db.properties("AppIcon).value = CurrentProjectPath & "....ico"
+db.properties("UseAppIconForFrmRpt).value = true
+Application.RefreshTitleBar
+db.properties("Name).value
+```
 
 #### decomposing Access objects into text files
 
@@ -952,13 +962,23 @@ Maybe also to be inspired by http://www.aadconsulting.com/swbds.html
 
 Visual Studio 'Office Developer Tools for Visual Studio' is a 5 GB install (which requires .NET 4.6 install). There is another (?) Visual Studio addon called 'Visual Studio 2010 Tools for Office Runtime' which claims to also be compatible with Office 2016. All just to get the graphical Ribbon Designer (with unknown features). (https://msdn.microsoft.com/en-us/library/bb386089.aspx)
 
-activate display of error messages in Ribbon XML: File - Options - Client Settings - General - Show add-in user interface errors
+To activate display of error messages in Ribbon XML: File - Options - Client Settings - General - Show add-in user interface errors
+
+Custom Ribbons are not opened in Access Design Mode (when holding the SHIFT key during database load). But the Ribbons can be load also during Form load of a Form. So attaching the Ribbon to the Homepage Form and opening it will bring back the Ribbons in Design Mode.
 
 store in table USysRibbons
+
+The IDBE RibbonCreator creates a single Event handler procedure. As a default this is called by every (button) / ribbon entry and receives the ControlID as a parameter. Keeping the Switchboard style approach this control ID could then be looked up in a Switchboard Items table (or similar) to decide which action to invoke (open form, report, or run macro are currently used). If the ControlID would already have the action included in the name, such an indirection wouldn't be needed anymore. E.g. a ribbon button named btnReport_report_qrybuild already has the action included and could be parsed and invoked by the generic onAction event handler. If custom coding is needed for a particular button, then this one could always be configured with its own dedicated event onAction handler.
+
+Additionally controls could be enabled or disabled (maybe with disabled as default) (or even made invisible) depending on the current role of the user. And maybe this decision doesn't need to be made for every single ribbon entry, but whole Ribbons Tabs could be activated/deactivated by the role. If this decision can't be made for whole block / tabs, but rather needs to be done on each Ribbon item level, then maybe using the table internal_permissions is worthwhile to extend to also configure access to these Ribbon items.
 
 http://www.accessribbon.de/en/?FAQ
 http://www.ribboncreator2016.de/
 https://msdn.microsoft.com/en-us/library/bb386097.aspx
+
+https://stackoverflow.com/questions/25641532/database-specific-custom-ribbon-not-loading
+
+If the XML for the Custom Ribbon is corrupt / has mistakes, then typically Access complains while opening the DB with 'error found in custom ui xml ...'. There is no (obvious?) place to delete such a defect XML Ribbon. Go to the (hidden?) table USysRibbon and delete the records from there.
 
 ```
 Sub onAction(Control As IRibbonControl)
@@ -985,7 +1005,8 @@ Sub onAction(Control As IRibbonControl)
  Case "btnStandardEMailStammdaten"
  DoCmd.OpenForm "frmStammdatenStandardEMails"
  Case "btnEMailVorlagen"
- DoCmd.OpenForm "frmVorlagentexte```
+ DoCmd.OpenForm "frmVorlagentexte
+```
 
 #### merge admin frontend into analyse
 
@@ -1190,31 +1211,31 @@ Form homepage in file Homepage.form
 
 query internal_homepage
 ```
-SELECT 'userid' as [key], expr1000 as [value] from internal_current_user
+SELECT 'userid' as [key], expr1000 as [value], '1' from internal_current_user
 UNION 
-select 'name', namefirst & ' ' & namelast from map_user where activedirectoryuser = (select expr1000 from internal_current_user)
+select 'name', namefirst & ' ' & namelast, '1' from map_user where activedirectoryuser = (select expr1000 from internal_current_user)
 union 
-select 'DhamisVersion', version_max from version_max
+select 'DhamisVersion', version_max, '1' from version_max
 union 
-(select top 1 'DhamisDate', UpdateTimestamp from version  ORDER BY version DESC , revision DESC , Fix DESC)
+(select top 1 'DhamisDate', UpdateTimestamp, '1' from version  ORDER BY version DESC , revision DESC , Fix DESC)
 union
-select 'DbSchemaChange', modify_date from internal_homepage_last_schema_change
+select 'DbSchemaChange', modify_date, '1' from internal_homepage_last_schema_change
 union
-select 'DbSize', total from internal_homepage_db_size
+select 'DbSize', total, '1' from internal_homepage_db_size
 union 
-select 'ActiveUsersLastWeek', count(*) from (select distinct [user] from internal_app_trail where openedat >= date()-7)
+select 'ActiveUsersLastWeek', count(*), '1' from (select distinct [user] from internal_app_trail where openedat >= date()-7)
 union 
-select 'QueriesLastWeek', count(*) from internal_app_trail where openedat >= Date() - 7
+select 'QueriesLastWeek', count(*), '1' from internal_app_trail where openedat >= Date() - 7
 union
-select 'Facilities', count(*) from code_hdepartment_active where hservice=294
+select 'Facilities', count(*), '1' from code_hdepartment_active where hservice=294
 union
-select 'Providers', count(*) from htc_prov where printed=1
+select 'Providers', count(*), '1' from htc_prov where printed=1
 union
-select 'RecordsInDb', records from internal_homepage_records_in_db
+select 'RecordsInDb', records, '1' from internal_homepage_records_in_db
 UNION 
-select 'ActiveArt', SumOfData_value from internal_homepage_active_art;
+select 'ActiveArt', SumOfData_value, '1' from internal_homepage_active_art
 union
-select '1', 'LastDbUpdate', value from internal_config where key = 'database.timestamp'
+select 'LastDbUpdate', value, '1' from internal_config where key = 'database.timestamp';
 ```
 
 internal_homepage_last_schema_change (SQL Passthrough query)
@@ -1256,9 +1277,9 @@ ORDER BY art_clinic_obs.year_quarter_id DESC;
 internal_homepage_crosstab
 ```
 TRANSFORM First(internal_homepage.[value]) AS FirstOfvalue
-SELECT internal_homepage.[Expr1000]
+SELECT internal_homepage.[Expr1002]
 FROM internal_homepage
-GROUP BY internal_homepage.[Expr1000]
+GROUP BY internal_homepage.[Expr1002]
 PIVOT internal_homepage.[key];
 ```
 
