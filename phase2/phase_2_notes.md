@@ -129,6 +129,12 @@ SELECT class_desc, major_id, permission_name, state_desc
 GO
 ```
 
+Print all AD memberships from command line: ```gpresult /V```
+
+select * from sys.login_token where name like 'MOHHIV\DHA%'
+
+select distinct(name) from sys.login_token where name like 'MOHHIV\DHA%'
+
 ### MSSQL LocalDB
 
 With the move from the Access backend to MSSQL the easy way to have a completely offline and workstation local installation of the DB disappeared. During phase 1 a substitute process of installation a local MSSQL edition (MS SQL Server Express) was created. This requires a couple of manual initial installation steps, implies a less than lightweight installation environment (by requiring a MSSQL service running on the workstation all the time), and requires a slightly sophisticated automated process to update the local database with the most recent live database snapshot.
@@ -878,22 +884,7 @@ INSERT INTO [dbo].[internal_app_trail] ([Frontend],[SwitchboardID],[Item],[User]
 
 plus 'öbbes' un documented
 
-#### Relink to MSSQL tables based on content of table internal_permissions, 8.3.4
-
-No longer a static collection in RelinkTables, but drive it from internal_permissions
-
 ### Minor improvements to be done
-
-#### Set Application title and icon
-
-```
-Set db = CurrentDb
-db.properties("AppTitle").value = "blabla"
-db.properties("AppIcon).value = CurrentProjectPath & "....ico"
-db.properties("UseAppIconForFrmRpt).value = true
-Application.RefreshTitleBar
-db.properties("Name).value
-```
 
 #### decomposing Access objects into text files
 
@@ -952,61 +943,6 @@ End Function
 
 https://stackoverflow.com/questions/21110232/getting-ad-details-based-on-username
 
-#### custom ribbon as switchboard alternative?
-
-Or maybe Navigation forms
-
-Or simply recreating Switchboard with new Access version
-
-Maybe also to be inspired by http://www.aadconsulting.com/swbds.html
-
-Visual Studio 'Office Developer Tools for Visual Studio' is a 5 GB install (which requires .NET 4.6 install). There is another (?) Visual Studio addon called 'Visual Studio 2010 Tools for Office Runtime' which claims to also be compatible with Office 2016. All just to get the graphical Ribbon Designer (with unknown features). (https://msdn.microsoft.com/en-us/library/bb386089.aspx)
-
-To activate display of error messages in Ribbon XML: File - Options - Client Settings - General - Show add-in user interface errors
-
-Custom Ribbons are not opened in Access Design Mode (when holding the SHIFT key during database load). But the Ribbons can be load also during Form load of a Form. So attaching the Ribbon to the Homepage Form and opening it will bring back the Ribbons in Design Mode.
-
-store in table USysRibbons
-
-The IDBE RibbonCreator creates a single Event handler procedure. As a default this is called by every (button) / ribbon entry and receives the ControlID as a parameter. Keeping the Switchboard style approach this control ID could then be looked up in a Switchboard Items table (or similar) to decide which action to invoke (open form, report, or run macro are currently used). If the ControlID would already have the action included in the name, such an indirection wouldn't be needed anymore. E.g. a ribbon button named btnReport_report_qrybuild already has the action included and could be parsed and invoked by the generic onAction event handler. If custom coding is needed for a particular button, then this one could always be configured with its own dedicated event onAction handler.
-
-Additionally controls could be enabled or disabled (maybe with disabled as default) (or even made invisible) depending on the current role of the user. And maybe this decision doesn't need to be made for every single ribbon entry, but whole Ribbons Tabs could be activated/deactivated by the role. If this decision can't be made for whole block / tabs, but rather needs to be done on each Ribbon item level, then maybe using the table internal_permissions is worthwhile to extend to also configure access to these Ribbon items.
-
-http://www.accessribbon.de/en/?FAQ
-http://www.ribboncreator2016.de/
-https://msdn.microsoft.com/en-us/library/bb386097.aspx
-
-https://stackoverflow.com/questions/25641532/database-specific-custom-ribbon-not-loading
-
-If the XML for the Custom Ribbon is corrupt / has mistakes, then typically Access complains while opening the DB with 'error found in custom ui xml ...'. There is no (obvious?) place to delete such a defect XML Ribbon. Go to the (hidden?) table USysRibbon and delete the records from there.
-
-```
-Sub onAction(Control As IRibbonControl)
- Select Case Control.ID
- Case "btnKundenuebersicht"
- DoCmd.OpenForm "frmKundenuebersicht"
- Case "btnNeuerKunde"
- DoCmd.OpenForm "frmKundeDetail", windowMode:=acDialog, DataMode:=acFormAdd
- If IstFormularGeoeffnet("frmKundenuebersicht") Then
- Forms!frmKundenuebersicht!sfm.Form.Requery
- End If
- Case "btnArtikeluebersicht"
- DoCmd.OpenForm "frmArtikeluebersicht"
- Case "btnNeuerArtikel"
- DoCmd.OpenForm "frmArtikelDetail", windowMode:=acDialog, _
- DataMode:=acFormAdd
- If IstFormularGeoeffnet("frmArtikeluebersicht") Then
- Forms!frmArtikeluebersicht!sfm.Form.Requery
- End If
- Case "btnRechnungsberichtStammdaten"
- DoCmd.OpenForm "frmStammdatenRechnungsbericht"
- Case "btnRechnungsEMailStammdaten"
- DoCmd.OpenForm "frmStammdatenRechnungsEMails"
- Case "btnStandardEMailStammdaten"
- DoCmd.OpenForm "frmStammdatenStandardEMails"
- Case "btnEMailVorlagen"
- DoCmd.OpenForm "frmVorlagentexte
-```
 
 #### merge admin frontend into analyse
 
@@ -1053,7 +989,7 @@ AND s.sysadmin = 1
 ```
 
 ```
-SELECT p.NAME, m.NAME
+sELECT p.NAME, m.NAME
 FROM sys.database_role_members rm
 JOIN sys.database_principals p ON rm.role_principal_id = p.principal_id
 JOIN sys.database_principals m ON rm.member_principal_id = m.principal_id 
@@ -1072,42 +1008,11 @@ Renaming needs to be done on the org object, not just the shortcut
 use prefixes to sep object types
 re=linking to MSSQL Backend looses the grouping , potential solution: https://stackoverflow.com/questions/27366038/change-navigation-pane-group-in-access-through-vba
 
-TODO: handle concept and concept_set vs concept_live and concept_set_live
-
-Getting a dedicated mapping table to map access objects to custom category and group will be best. so it can be redone and refined without manual intervention
-
-Use MaintenanceFrontend.vb to (re-) classify objects based on table internal_frontend_components (file table-internal_frontend_components)
-
-```
-sELECT name,type, 
-switch( 
-   type = 1, "Table",
-   type = 2, "Database",
-   type = 3, "Container",
-   type = 4, "Linked ODBC Table",
-   type = 5, "Query",
-   type = 6, "Linked Access Table",
-   type = 8, "Sub datasheet",
-   type = -32768, "Form",
-   type = -32766, "Macro",
-   type = -32764, "Report",
-   type = -32761, "Module",
-   type = -32758, "User",
-   type = -32757, "Database Document",
-   true, "something else")
-  from MSysobjects
-```
 
 ##### Detect duplicate objects types across different frontends
 
 all these need additional verification 
 
-```
-select [Object name], type, [type as text], count(*) from internal_frontend_components 
-WHERE type NOT in (1, 4, 6)
-group by [Object name], type, [type as text]
-having count(*) > 1
-```
 
 Object name	type	type as text	Expr1003
 art_accom	-32768	Form	2
@@ -1299,27 +1204,6 @@ GROUP BY
     dbid, loginame
 ```
 
-#### Activate/deactivate UI features based on AD group / role
-
-expose roles to frontend features, like switching db backends or lock finalized list 
-
-Create Frontend SQL passthrough query internal_current_roles
-```
-SELECT u.name, r.name
-  FROM sys.database_role_members AS m
-  INNER JOIN sys.database_principals AS r
-  ON m.role_principal_id = r.principal_id
-  INNER JOIN sys.database_principals AS u
-  ON u.principal_id = m.member_principal_id
-  WHERE u.name = (SELECT d.name
-  FROM sys.database_principals AS d
-  INNER JOIN sys.server_principals AS s
-  ON d.sid = s.sid
-  WHERE s.name = (select login_name FROM sys.dm_exec_sessions WHERE session_id = @@SPID));
-```
-
-add ribbon-item-id column to internal_permissions
-
 #### Investigate if changing from 6 chars usernames to id decreases DB size
 
 Currently dedicated 6 chars long shortnames are used to created by and updated by columns. Potentially changing these to 1 or 2 bytes ints could reduce the DB size.
@@ -1342,19 +1226,6 @@ INNER JOIN sys.schemas s ON t.schema_id = s.schema_id
 GROUP BY t.Name, s.Name, p.Rows
 ORDER BY rowcounts desc
 
-#### Showing timestamp / date of local offline copy on switchboard
-
-maybe by a schedule job updating a field in internal_config (to be created) every hour or so. this way a local offline copy would (roughly) know from when its baseline is
-
-Create scheduled job 'Update Database Timestamp Field' to update an entry within table internal_config every hour. This way the database files themselves contain the information from when it is and can be displayed especially in the offline scenario.
-
-```
-delete from internal_config where [key] = 'database.timestamp';
-
-INSERT INTO [dbo].[internal_config]([Key],[Value],[Description])
-     VALUES ('database.timestamp' ,getdate(),'Timestamp of scheduled job marking the DB to be used as Database age for Offline setup');
-```
-
 #### Performance improvement of new server
 
 Overall minor improvements, e.g. between 10 to 20 % could be observed. But as the adhoc performance tests where done in active live installation, there are most likely additional confounding factors; most likely leading towards a higher variance of the old live server.
@@ -1362,38 +1233,7 @@ Overall minor improvements, e.g. between 10 to 20 % could be observed. But as th
 Generic Query Builder Export: same / same
 ART Graphs and figures: similar expect for 6 (pregnant & breast feeding) 3:30 vs 4:45 and 6:30
 
-#### introduce table internal_config for customizations
-
-A key/value table to store configs (and other constants) like
-
-* path to LocalDB database files
-* MSQL server + instance for LocalDB and Live
-* timestamp set by a job through scheduler to indicate a most recent point in time when the DB was taken from the server
-
-Table internal_config created
-
-#### Enforce new ODCB setup for internal_permissions prior to RelinkTables 
-
 #### Add release / publish new frontend version to DHA Admin
 
 Form maintenance_release.form
 
-#### Switch to live only when connection to live DB works
-
-Most likely by static, predefined SQLPassthroughQuery wit fixed ODBC connection string
-
-#### RelinkAllTables.main_RelinkAllTables
-
-```
-    ' relink internal_permissions first, so that the list of tables can be taken from there
-    available = CurrentDb.TableDefs("internal_permissions").name
-    If Err <> 3265 Then
-        Call DeleteTable("internal_permissions")
-    End If
-    If Not AttachDSNLessTable("internal_permissions", "dbo.internal_permissions", Server, db, stUsername, stPassword) Then
-        MsgBox "Error (re-) linking table dbo.internal_permissions from server " & Server & " " & db
-    End If
-    ' grab all table and view names from internal_permissions
-    Set Rs = CurrentDb.OpenRecordset("SELECT [table] FROM internal_permissions", dbOpenDynaset, dbSeeChanges)
-    Rs.MoveFirst
-```
