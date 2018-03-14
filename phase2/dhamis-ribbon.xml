@@ -1,0 +1,173 @@
+﻿<!-- Created with IDBE RibbonCreator 2016 (Version: 1.1002) -->
+<!--                 http://www.RibbonCreator2016.de               -->
+
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <commands>
+      <command idMso="Help" enabled="false"/>
+      <command idMso="WindowClose" enabled="false"/>
+      <command idMso="WindowRestore" enabled="false"/>
+      <command idMso="WindowMinimize" enabled="false"/>
+  </commands>
+
+  <ribbon startFromScratch="false">
+    <tabs>
+      <tab id="tabAnalyse" label="DHA - Analyse">
+        <group id="grp1" autoScale="false" centerVertically="false" label="Tables" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <button id="btn_Form_report_qrybuild" size="large" label="Generic Tables (Query Builder)" imageMso="QueryResultStencil" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <menu id="mnuFormattedTables" size="large" itemSize="normal" label="Formatted Tables for quarterly reports" imageMso="AccessFormDatasheet" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_hiv_service_table_zone" label="Sites with HIV services (by zone)" screentip="screentip" supertip="supertip" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=abc;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_supervision_stats" label="Supervision stats (by zone)" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_report_cpt_ipt" label="CPT and IPT (by zone)" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_report_depo" label="Depo-Provera in pre-ART and ART" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_2outc_cpt_ipt_fp_bp" label="CPT, IPT, FP and BP screening (by zone / district)" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_report_tb_ks_oc_cm" label="HIV-related diseases (last 4 quarters)" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_report_stocks" label="Stock / consumption report" tag="RibbonName:=;inMenu:=mnuFormattedTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnuFormattedTables) NOT delete this remark-->
+          <menu id="mnuMoreTables" size="large" itemSize="normal" label="More tables" imageMso="CatalogMergeMoreRowsColumns" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_art_sched_set_obs_reg_cumul" label="HCC and ART cumul. reg. data (sites by Supervision)" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_reg_quart_pub_priv" label="ART registrations in public/private sector (last 4 quarters)" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_report_retained_survival_adult_child" label="Adults / children alive on ART (last 4 Qs, estimated from weight bands, adjusted by transits)" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_clinic_obs_ART_anypat_anystock" label="Sites with patients on 5A and no stocks of 5A on the day of supervision" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_report_pep" label="PEP (by zone over the last 4 quarters)" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_report_qchecklist_year_quarter" label="Service quality checklist aggregated report" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_htc_set_site_district_greater" label="HTC report (from site or district level reports, depending what''s greater)" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_cohort_reg_cat" label="ART sites by patient burden (patients cumulatively registered) EDS vs. paper based" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_staff_obs_yq4" label="Staff (by cadre) who provided ART on last clinic day (last 4 quarters)" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_report_dashb_de" label="PIU dashboard data export" tag="RibbonName:=;inMenu:=mnuMoreTables;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnuMoreTables) NOT delete this remark-->
+        </group>
+        <group id="grp2" autoScale="false" centerVertically="false" label="Graphs &#38;&#38; figures" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <menu id="mnu43" size="normal" itemSize="normal" label="ART trends by quarter" imageMso="ChartTrendline" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_art_trend_reginit" label="ART initiations  transfers (trend by quarter)" tag="RibbonName:=;inMenu:=mnu43;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_trend_alive" label="ART patients alive (trend by quarter)" tag="RibbonName:=;inMenu:=mnu43;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_trend_outc" label="ART death, default, stop rates (trend by quarter)" tag="RibbonName:=;inMenu:=mnu43;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_trend_mort" label="ART patients in stage 4 / early mortality" tag="RibbonName:=;inMenu:=mnu43;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu43) NOT delete this remark-->
+          <button id="btn_Report_survival_trend_reg_cohort" size="normal" label="ART survival analysis trend" imageMso="ChartUpDownBars" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <menu id="mnu66" size="normal" itemSize="normal" label="More" imageMso="Chart3DColumnChart" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_htc_confirm_zone" label="Confirmatory HIV testing coverage at ART sites (by zone)" tag="RibbonName:=;inMenu:=mnu66;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_pmtct_trend" label="Pregnant and breastfeeding women on ARVs (trend)" tag="RibbonName:=;inMenu:=mnu66;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu66) NOT delete this remark-->
+        </group>
+        <group id="grp3" autoScale="false" centerVertically="false" label="Miscellaneous" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <menu id="mnu54" size="large" itemSize="normal" label="Lists / Schedules" imageMso="GroupProjectSchedule" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Form_art_schedule" label="Revise and append new supervision visit schedule" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_schedule" label="Print supervision visit schedule for specified round" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_site_staff" label="ART sites and staff (max. 5 contacts)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_HTC_site_inventory" label="HTC Site Inventory" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_staff_display" label="Facility staff (complete)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_PMTCT_ART_QI_report" label="HIV Services QI report (from supervision)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_mentoring_report_v2" label="Mentoring priority sites (by zone / district)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_clinic_obs_supervisor" label="Show names of supervisors (for specified quarter)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openreport_art_clinic_obs_odo_report" label="Supervision logistics report (travel time)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_feedback" label="Feedback Report (for each team from each site)" tag="RibbonName:=;inMenu:=mnu54;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu54) NOT delete this remark-->
+          <menu id="mnu65" size="large" itemSize="normal" label="Forms / Certificates / Letters" imageMso="NewForm" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_ART_ap_supervisor_report_v1" label="Action points for DHA team" tag="RibbonName:=;inMenu:=mnu65;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_ART_DHO_report_v2" label="Action points for sites (DHO letter)" tag="RibbonName:=;inMenu:=mnu65;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_certificate" label="Certificates of excellence" tag="RibbonName:=;inMenu:=mnu65;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_art_supervision_mainreport_run" label="Supervision Form (Part 1)" tag="RibbonName:=;inMenu:=mnu65;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_List_of_counsellors" label="List of counsellors Per Site (Generate after running Supervision Form Part 1)" tag="RibbonName:=;inMenu:=mnu65;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_art_supervision_stock_report_run" label="Stock Report Form" tag="RibbonName:=;inMenu:=mnu65;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu65) NOT delete this remark-->
+        </group>
+        <group id="grp_8" autoScale="false" centerVertically="false" label="Data Cleaning" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <menu id="mnu69" size="normal" itemSize="normal" label="Validation in sequence" imageMso="FieldValidationMenu" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_art_sched_form_receipts" label="Form receipt log (check completeness of returning from the field)" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_forms_missed" label="1. Forms not entered from specific supervision round" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openreport_check_de_complete_2" label="2. Missing sections on entered forms" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_reg_cum_now_valid_new" label="3a. Consistency with previous report (survival) SLOW" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_art_reg_cum_now_valid_new_without_surv" label="3b. Consistency with previous report (without Survival)" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_check_tbdata_validate" label="4. Missing / implausible TB register data" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_check_cpt_order" label="5. Low CPT copverage among pre-ART / ART patients, CD4 data" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_check_formfiled" label="6. Form filling report" tag="RibbonName:=;inMenu:=mnu69;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu69) NOT delete this remark-->
+          <menu id="mnu79" size="normal" itemSize="normal" label="Additional checks" imageMso="ColumnActionsValidationSettings" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Macro_openqry_tb_data_year_quarter" label="List all TB registration data" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_check_diflucan" label="Diflucann register data (in desc order)" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_art_clinic_obs_feeback_missing" label="Missing feedback forms" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_open_report_check_odo" label="Check Odometer data" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_check_cd4_service" label="Check completeness of CD4 data" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Report_data_entry_stats" label="Data entry statistics" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Form_map_scm_site" label="Map Supply Chain Manager site names" tag="RibbonName:=;inMenu:=mnu79;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu79) NOT delete this remark-->
+        </group>
+      </tab>
+      <tab id="tabSupplyManagement" label="DHA - Supply Management">
+        <group id="grpSupplyManagement" autoScale="false" centerVertically="false" label="Supply Management" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" imageMso="DistributionListUpdateMembers" >
+          <button id="btn_Form_psm_dist_round" size="large" label="Create / edit distribution round" imageMso="CircleHotspot" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_psm_dist_item_check_frm" size="large" label="Review / edit draft allocation list" imageMso="ReviewEditComment" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_psm_relocate_relo" size="large" label="Register ad hoc stock relocation / disposal" imageMso="ChessToolNewGame" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_psm_site_stock_consumpt_getval" size="large" label="Review site stocks / consumption" imageMso="ReviewShowInk" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Macro_openqry_psm_DL_site_sheet_item_report" size="large" label="Distributon round (as table for specified round)" imageMso="ActiveXRadioButton" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Macro_openqry_psm_DL_export" size="large" label="Export DL for import in warehouse database" imageMso="FormExportToWeb" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <splitButton id="sbtDeliveryNotes" size="large" >
+          <button id="btn_sbtDeliveryNotes" imageMso="SendNotesViaEmail" label="Delivery Notes" tag="RibbonName:=DHAMIS;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" />
+<menu id="mnu_sbtDeliveryNotes" itemSize="normal" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+            <button id="btn_Report_psm_DL_release_order_MOH" label="For specified round" tag="RibbonName:=;inMenu:=sbt11;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+            <button id="btn_Macro_openqry_psm_DL_round_summary" label="List for specified round" tag="RibbonName:=;inMenu:=sbt11;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" getVisible="GetVisible" getEnabled="GetEnabled" />
+          </menu>
+          <!--End menu (mnu_sbtDeliveryNotes) NOT delete this remark-->
+          </splitButton>
+          <!--End splitButton (sbtDeliveryNotes) NOT delete this remark-->
+        </group>
+        <group id="grpDiflucan" autoScale="false" centerVertically="false" label="Diflucan" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <button id="btn_Macro_openqry_psm_diflucan_site" size="normal" label="Report (for pasting into Excel sheet)" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Macro_openqry_diflucan_site_last4q" size="normal" label="Site last 4 quarters" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Macro_openqry_diflucan_dist_round" size="normal" label="Distribution round/s" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+        </group>
+        <group id="grp_9" autoScale="false" centerVertically="false" label="Miscellaneous" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" imageMso="FormulaMoreFunctionsMenu" >
+          <button id="btn_Report_code_hdepartment_spokehub" size="normal" label="Supply hub / spoke sites" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Macro_openqry_psm_regim_consum_all_vol" size="normal" label="Site level concsumption for items with default calc rules" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Macro_openqry_psm_site_stock_consumpt_adjust_allARV" size="normal" label="Stock and transactions (all sites, all ARVs) for specified quarter" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+        </group>
+      </tab>
+      <tab id="tabDataEntry" label="DHA - Data Entry">
+        <group id="grpDataEntry" autoScale="false" centerVertically="false" label="Data Entry" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <button id="btn_Form_art_clinic_obs_v8_startup" size="large" label="Enter / edit supervision forms" imageMso="EditForm" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_art_clinic_obs_ap_review" size="large" label="Review Supervision Form Action Points" imageMso="DataFormActions" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_psm_DL_sheet" size="large" label="Enter Returned Delivery Notes (Distributon Rounds)" imageMso="DelayDeliveryOutlook" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_psm_relocate_sheet" size="large" label="Enter Returned Delivery Notes (Extra-schedular)" imageMso="MessageDeliveryInformation" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+        </group>
+      </tab>
+      <tab id="tabAdmin" label="DHA - Admin">
+        <group id="grpAdmin" autoScale="false" centerVertically="false" label="Admin" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <button id="btn_Form_concept_set" size="large" label="View / edit concepts" imageMso="EditXPath" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_code_healthsite" size="large" label="View / edit facilities and services" imageMso="ArrangeByLocation" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_supply_item" size="large" label="View / edit inventory items" imageMso="BuildingBlocksCreateTableOfAuthorities" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_supply_item_set_sort" size="large" label="View / edit sort order for items on stock reports" imageMso="TabOrder" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+        </group>
+      </tab>
+      <tab id="tabFrontendMaintenance" label="DHA - Frontend Maintenance">
+        <group id="grp_7" autoScale="false" centerVertically="false" label="Maintenance" tag = "RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" >
+          <button id="btn_Form_Maintenance_release" size="large" label="Publish new Frontend Release" imageMso="DatabaseSetLogonSecurity" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_version" size="large" label="Release Notes" imageMso="VersionsAndCheckout" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_Form_Switchboard_Backend_Selector" size="large" label="Backend DB Selector" imageMso="DatabaseAccessBackEnd" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_79" size="large" label="Save current Field UI Definitions (Lookup Columns, ...)" imageMso="ExportSavedExports" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_80" size="large" label="(Re-) Assign Table Permissions" imageMso="DatabaseSetLogonSecurity" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+          <button id="btn_81" size="large" label="(Re-) Sort Access Objects into default custom categories &#38;&#38; groups" imageMso="OrgChartVerticalRightStack" tag="RibbonName:=;inMenu:=;CustomTagValue1:=;CustomTagValue2:=;CustomTagValue3:=;CustomPicture:=;CustomPicturePath:=" onAction="OnActionButton" getVisible="GetVisible" getEnabled="GetEnabled" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+
+  <backstage> 
+     <button idMso="FileCloseDatabase" visible="false"/>
+     <button idMso="FileSave" visible="false"/>
+     <tab idMso="TabInfo" visible="false"/>
+     <tab idMso="TabOfficeStart" visible="false"/>
+     <tab idMso="TabRecent" visible="false"/>
+     <tab idMso="TabSave" visible="false"/>
+     <tab idMso="TabPrint" visible="false"/>
+     <tab idMso="TabHelp" visible="false"/>
+     <button idMso="ApplicationOptionsDialog" visible="false"/>
+  </backstage>
+</customUI>
